@@ -178,6 +178,9 @@ createApp({
   watch: {
     pestana: 'actualizarTitulo',
     jugadorAbierto: 'actualizarTitulo',
+    /* El título de la app es el de la pestaña del navegador: si se cambia en Ajustes,
+     * se tiene que ver al momento, aunque todavía no se haya guardado. */
+    'ajustes.grupo': 'actualizarTitulo',
   },
 
   methods: {
@@ -200,7 +203,7 @@ createApp({
 
     actualizarTitulo() {
       const j = this.jugadores.find((x) => x.id === this.jugadorAbierto);
-      document.title = tituloDe(this.pestana, j ? j.nombre : '');
+      document.title = tituloDe(this.pestana, j ? j.nombre : '', this.ajustes.grupo);
     },
 
     /** Cambia de sección y deja la dirección a la vista, sin recargar. */

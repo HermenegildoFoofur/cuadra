@@ -36,8 +36,11 @@ test('las rutas no llevan barra delante (se resuelven contra la raíz de la app)
   assert.equal(rutaDe('jugador', 'x1'), 'jugador/x1');
 });
 
-test('el título de la pestaña dice dónde estás', () => {
+test('el título de la pestaña dice dónde estás y cómo se llama la app', () => {
   assert.equal(tituloDe('partidos'), 'Partidos · Cuadra');
   assert.equal(tituloDe('jugador', 'Ana'), 'Ana · Cuadra');
   assert.equal(tituloDe('cuadrar'), 'Cuadrar la tarde · Cuadra');
+  assert.equal(tituloDe('partidos', '', 'Pádel de los martes'), 'Partidos · Pádel de los martes');
+  assert.equal(tituloDe('jugador', 'Ana', 'Pádel de los martes'), 'Ana · Pádel de los martes');
+  assert.equal(tituloDe('ajustes', '', '   '), 'Ajustes · Cuadra');
 });

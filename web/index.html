@@ -18,11 +18,11 @@
   })();
 </script>
 <title>Cuadra</title>
-<link rel="stylesheet" href="tailwind.css?v=1.2.1">
-<link rel="manifest" href="manifest.webmanifest?v=1.2.1">
-<link rel="icon" href="favicon.ico?v=1.2.1" sizes="any">
-<link rel="icon" href="favicon.svg?v=1.2.1" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=1.2.1">
+<link rel="stylesheet" href="tailwind.css?v=1.2.3">
+<link rel="manifest" href="manifest.webmanifest?v=1.2.3">
+<link rel="icon" href="favicon.ico?v=1.2.3" sizes="any">
+<link rel="icon" href="favicon.svg?v=1.2.3" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=1.2.3">
 <script>
   /* El tema se decide antes de pintar: si no, parpadea. */
   (function () {
@@ -52,7 +52,7 @@
 
   <header class="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-3 px-4 pt-5">
     <div class="flex items-center gap-3">
-      <img src="favicon.svg?v=1.2.1" alt="" class="size-10 rounded-xl">
+      <img src="favicon.svg?v=1.2.3" alt="" class="size-10 rounded-xl">
       <div>
         <h1 class="text-xl leading-tight sm:text-2xl">{{ ajustes.grupo || 'Cuadra' }}</h1>
         <p class="text-xs text-tenue">Niveles y partidos de pádel</p>
@@ -74,6 +74,8 @@
        class="shrink-0 rounded-lg border px-3 py-2 text-sm no-underline transition"
        :class="(pestana === p.clave || (p.clave === 'jugadores' && pestana === 'jugador')) ? 'border-acento bg-superficie font-semibold text-texto' : 'border-borde bg-superficie-2 text-tenue'"
        :href="rutaDe(p.clave)" @click.prevent="irA(p.clave)">{{ p.nombre }}</a>
+    <a class="ml-auto shrink-0 self-center px-2 py-2 text-sm font-semibold text-acento no-underline"
+       href="como-funciona.html">Cómo funciona ↗</a>
   </nav>
 
   <main class="mx-auto w-full max-w-3xl px-4 pb-16 pt-3">
@@ -644,10 +646,14 @@
       </div>
     </section>
 
+    <footer class="mt-10 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 pb-4 text-xs text-tenue">
+      <a class="boton-enlace" href="como-funciona.html">Cómo se calculan los niveles</a>
+      <a class="boton-enlace" href="https://github.com/HermenegildoFoofur/cuadra" rel="noopener">Código en GitHub</a>
+    </footer>
   </main>
 </div>
 
 <script src="vue.global.prod.js"></script>
-<script type="module" src="js/app.js?v=1.2.1"></script>
+<script type="module" src="js/app.js?v=1.2.3"></script>
 </body>
 </html>

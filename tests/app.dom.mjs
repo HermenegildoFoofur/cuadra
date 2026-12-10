@@ -112,6 +112,9 @@ assert.ok(cuerpo().includes('Ana'), 'no aparece Ana en la lista de jugadores');
 assert.ok(/\d,\d\d/.test(cuerpo()), 'no aparece ningún nivel con coma decimal');
 assert.ok(!/\d\.\d\d/.test(cuerpo()), 'los niveles salen con punto decimal');
 assert.ok(!cuerpo().includes('{{'), 'quedan llaves de plantilla sin compilar');
+const enlaceAyuda = [...document.querySelectorAll('a')].find((a) => a.textContent.includes('Cómo funciona'));
+assert.ok(enlaceAyuda, 'la página de cómo funciona no está en la barra');
+assert.equal(enlaceAyuda.getAttribute('href'), 'como-funciona.html');
 assert.ok(peticiones.some((p) => p.url.endsWith('/cuadra/jugadores/')), 'no se ha pedido el listado de jugadores');
 assert.ok(peticiones.every((p) => p.metodo === 'GET'), 'no debería escribir nada al arrancar');
 
@@ -127,6 +130,18 @@ assert.ok(cuerpo().includes('Partidos'), 'la ficha no enseña las estadísticas'
 assert.ok(cuerpo().includes('con Dani'), 'la ficha no cuenta con quién jugó');
 assert.ok(cuerpo().includes('Ganado'), 'la ficha no dice si el partido se ganó');
 assert.equal(window.document.title, 'Ana · Cuadra');
+
+/* ------------------------------------------- el título cambia con el de la app */
+[...document.querySelectorAll('nav a')].find((b) => b.textContent.includes('Ajustes')).click();
+await dormir(60);
+const campoGrupo = document.querySelector('#aj-grupo');
+assert.ok(campoGrupo, 'no está el campo del título de la app');
+assert.equal(window.document.title, 'Ajustes · Cuadra');
+campoGrupo.value = 'Pádel de los martes';
+campoGrupo.dispatchEvent(new window.Event('input', { bubbles: true }));
+await dormir(60);
+assert.equal(window.document.title, 'Ajustes · Pádel de los martes', 'el título del navegador no sigue al de la app');
+assert.ok(cuerpo().includes('Pádel de los martes'), 'la cabecera no cambió con el título');
 
 /* ------------------------------------------------------------- cuadrar y guardar */
 [...document.querySelectorAll('nav a')].find((b) => b.textContent.includes('Cuadrar')).click();

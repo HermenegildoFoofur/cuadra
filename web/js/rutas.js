@@ -30,11 +30,12 @@ export function rutaDe(vista, id = '') {
   return SECCIONES.includes(vista) ? vista : 'jugadores';
 }
 
-/** El título de la pestaña del navegador para cada vista. */
-export function tituloDe(vista, nombre = '') {
-  if (vista === 'jugador' && nombre) return `${nombre} · Cuadra`;
+/** El título de la pestaña del navegador: la sección y el nombre que le haya puesto la persona. */
+export function tituloDe(vista, nombre = '', app = 'Cuadra') {
+  const casa = String(app || '').trim() || 'Cuadra';
+  if (vista === 'jugador' && nombre) return `${nombre} · ${casa}`;
   const titulos = {
     jugadores: 'Jugadores', cuadrar: 'Cuadrar la tarde', partidos: 'Partidos', ajustes: 'Ajustes',
   };
-  return `${titulos[vista] || 'Jugadores'} · Cuadra`;
+  return `${titulos[vista] || 'Jugadores'} · ${casa}`;
 }
