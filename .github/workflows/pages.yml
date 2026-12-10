@@ -15,11 +15,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  publicar:
+  # Subir el artefacto y desplegarlo van en trabajos separados: si el despliegue falla y se
+  # reintenta, en un solo trabajo se sube el artefacto dos veces y `deploy-pages` se niega
+  # («Multiple artifacts named github-pages»).
+  construir:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.desplegar.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -37,5 +37,12 @@ jobs:
         with:
           path: web
 
+  desplegar:
+    needs: construir
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.desplegar.outputs.page_url }}
+    steps:
       - id: desplegar
         uses: actions/deploy-pages@v4
