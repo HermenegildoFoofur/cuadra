@@ -29,18 +29,28 @@ están publicados; aquí se usa un Elo con D = 1,5 y K entre 0,45 y 0,10, que da
 comportamiento verosímil. Tampoco se modela la sinergia de una pareja concreta ni el
 historial de cada jugador contra cada rival.
 
-## Reparto: por qué serpentina y luego intercambios
+## Reparto: pistas apretadas, no medias iguales
 
-Con 24 jugadores hay muchísimas formas de hacer seis pistas. Se empieza ordenando por nivel
-y repartiendo en serpentina (el mejor con el peor de cada grupo, etc.), que ya deja medias
-parecidas. Después se prueban intercambios de dos jugadores entre pistas y se aceptan solo
-si mejora el conjunto: la suma de las diferencias al cuadrado de los dos partidos de cada
-pista, más una penalización por que las medias de las pistas se separen. Se repite con
-varios repartos de partida (semilla) y se queda el mejor.
+La primera versión repartía en serpentina (el mejor con el peor de cada pista) buscando que
+todas las pistas tuvieran la misma media. Se descartó: iguala el marcador, pero mete en la
+misma pista a gente con dos niveles de diferencia, y jugar con o contra alguien muy por
+encima o muy por debajo no le divierte a nadie. La regla que manda es la contraria: **cada
+pista junta a gente del mismo nivel**, y que haya un partido de los buenos y otro de los no
+tan buenos es lo normal.
 
-El partido largo es el más igualado de los dos; el corto, el otro. La restricción de que
-nadie repita pareja sale sola: en un grupo de cuatro, los tres emparejamientos posibles
-siempre dan parejas nuevas, así que basta con no elegir el mismo dos veces.
+El reparto es entonces casi obligado: ordenar por nivel y cortar en bloques de cuatro
+consecutivos. En una lista ordenada, los bloques consecutivos son la partición que deja los
+grupos más apretados posibles (minimiza la dispersión interna), así que no hace falta buscar:
+los intercambios entre pistas solo sirven para resolver empates de nivel, y se aceptan
+únicamente si dejan las dos pistas más apretadas.
+
+Dentro de cada pista, el criterio es que **las dos parejas tengan la misma media**: con
+1, 2, 2 y 3, eso es 3+1 contra 2+2, no 2+1 contra 2+3. El partido largo es el más igualado
+de los dos y el corto el otro. Que nadie repita pareja sale solo: en un grupo de cuatro,
+cualquier otra formación cambia las dos parejas.
+
+Cuando los niveles no dan (cuatro jugadores de 6, 6, 6 y 2), no se disimula: se avisa de qué
+pista abarca cuánto y se deja decidir a la persona.
 
 ## «Fijar el nivel desde ahora»
 

@@ -1,19 +1,24 @@
 /* Cuadrar los partidos de un día.
  *
- * Entra quién juega hoy y con qué nivel; sale el reparto en pistas y, en cada pista,
- * los dos partidos: el corto (media hora) y el largo (una hora), con parejas distintas
- * en cada uno. Los dos son lo más igualados posible; el largo es el más afinado.
+ * La idea, que manda sobre todo lo demás: **cada pista junta a gente de nivel parecido**.
+ * Un partido de los buenos y un partido de los no tan buenos es normal y deseable; lo que
+ * no se hace es meter a alguien con dos niveles de diferencia para que las medias cuadren.
  *
- * Cómo se busca:
- *  1. Se ordenan los jugadores por nivel y se reparten en serpentina, para que todas las
- *     pistas tengan una media parecida (si no, siempre hay una pista «de los buenos»).
- *  2. Para cada grupo de cuatro se prueban los tres emparejamientos posibles, cada uno
- *     con su segundo partido (parejas distintas), y se queda el que deja los dos más
- *     igualados: diferencia de medias al cuadrado, pesando algo menos el corto.
- *  3. Se mejoran cambiando jugadores entre pistas mientras el conjunto mejore, y se
- *     repite con varios repartos de partida: el azar es reproducible (semilla), así que
- *     la misma lista y la misma semilla dan siempre la misma propuesta; «otra propuesta»
- *     solo cambia la semilla.
+ * Cómo se arma:
+ *  1. Se ordenan los jugadores por nivel y se cortan en bloques de cuatro consecutivos: los
+ *     cuatro más flojos juegan entre ellos, los cuatro siguientes entre ellos, y así. En una
+ *     lista ordenada, los bloques consecutivos son la forma de repartir que deja cada pista
+ *     lo más apretada posible; no hay otra combinación con menos diferencia dentro del grupo.
+ *  2. Dentro de cada pista se prueban las tres formas de hacer dos parejas y se queda la que
+ *     deja **las dos parejas con la misma media**. Con 1, 2, 2 y 3, eso es 3+1 contra 2+2
+ *     (2,0 y 2,0), no 2+1 contra 2+3 (1,5 y 2,5). La otra formación, la que no puede ser
+ *     igual de buena, es el partido corto; la más igualada, el largo.
+ *  3. Cambiar de pareja entre los dos partidos es obligatorio, y en un grupo de cuatro sale
+ *     solo: cualquier otra formación cambia las dos parejas.
+ *  4. Los jugadores del mismo nivel (o a menos de una décima) se barajan con la semilla: así
+ *     «otra propuesta» cambia parejas sin cambiar los grupos.
+ *
+ * Cuando los niveles no dan, no se disimula: se dice qué pista queda desparejada y cuánto.
  */
 const REPARTOS = [
   [[0, 1], [2, 3]],
@@ -22,8 +27,9 @@ const REPARTOS = [
 ];
 
 const PESO_CORTA = 0.85;
-const PESO_MEDIA = 4;
-const PESO_RANGO = 1.5;
+/* Cuánto pesa que una pista sea apretada frente a que sus dos partidos estén igualados.
+ * Alto a propósito: primero que jueguen entre iguales; después, el reparto. */
+const PESO_APRETADO = 6;
 
 const nivelDe = (j) => (Number.isFinite(Number(j && j.nivel)) ? Number(j.nivel) : 3);
 
@@ -40,6 +46,12 @@ function mulberry32(semilla) {
 
 const mediaDe = (grupo) => grupo.reduce((s, j) => s + nivelDe(j), 0) / (grupo.length || 1);
 
+/** Lo que abarca un grupo: de su nivel más bajo a su nivel más alto. */
+const rangoDe = (grupo) => {
+  const niveles = grupo.map(nivelDe);
+  return niveles.length ? Math.max(...niveles) - Math.min(...niveles) : 0;
+};
+
 function diferencia(grupo, reparto) {
   const [a, b] = reparto;
   const ma = (nivelDe(grupo[a[0]]) + nivelDe(grupo[a[1]])) / 2;
@@ -47,9 +59,12 @@ function diferencia(grupo, reparto) {
   return Math.abs(ma - mb);
 }
 
-/** Los dos partidos de un grupo de cuatro: el más igualado y el segundo. */
-export function mejorReparto(grupo) {
-  let mejor = null;
+/**
+ * Los dos partidos de un grupo de cuatro: el más igualado (largo) y el otro (corto).
+ * `azar` solo sirve para elegir entre formaciones prácticamente empatadas.
+ */
+export function mejorReparto(grupo, azar = null) {
+  const opciones = [];
   for (let i = 0; i < REPARTOS.length; i++) {
     const difLarga = diferencia(grupo, REPARTOS[i]);
     let corta = null;
@@ -58,14 +73,22 @@ export function mejorReparto(grupo) {
       const d = diferencia(grupo, REPARTOS[k]);
       if (!corta || d < corta.dif) corta = { reparto: REPARTOS[k], dif: d };
     }
-    const coste = difLarga ** 2 + PESO_CORTA * corta.dif ** 2;
-    if (!mejor || coste < mejor.coste) {
-      mejor = { coste, uno: { reparto: REPARTOS[i], dif: difLarga }, otro: corta };
-    }
+    opciones.push({
+      coste: difLarga ** 2 + PESO_CORTA * corta.dif ** 2,
+      uno: { reparto: REPARTOS[i], dif: difLarga },
+      otro: corta,
+    });
   }
-  /* El largo es el más afinado de los dos; el corto, el otro. */
-  const larga = mejor.uno.dif <= mejor.otro.dif ? mejor.uno : mejor.otro;
-  const corta = larga === mejor.uno ? mejor.otro : mejor.uno;
+  opciones.sort((a, b) => a.coste - b.coste);
+  let elegido = opciones[0];
+  if (azar && opciones.length > 1) {
+    const limite = opciones[0].coste + Math.max(0.004, opciones[0].coste * 0.05);
+    const empatadas = opciones.filter((o) => o.coste <= limite);
+    elegido = empatadas[Math.floor(azar() * empatadas.length) % empatadas.length];
+  }
+
+  const larga = elegido.uno.dif <= elegido.otro.dif ? elegido.uno : elegido.otro;
+  const corta = larga === elegido.uno ? elegido.otro : elegido.uno;
   const armar = (x) => ({
     parejaA: [grupo[x.reparto[0][0]], grupo[x.reparto[0][1]]],
     parejaB: [grupo[x.reparto[1][0]], grupo[x.reparto[1][1]]],
@@ -74,94 +97,11 @@ export function mejorReparto(grupo) {
   return { larga: armar(larga), corta: armar(corta) };
 }
 
+/* Coste de una pista, siempre calculado igual (sin azar): primero que esté apretada,
+ * después que sus dos partidos estén igualados. */
 function costeGrupo(grupo) {
   const { larga, corta } = mejorReparto(grupo);
-  return larga.dif ** 2 + PESO_CORTA * corta.dif ** 2;
-}
-
-function costeTotal(grupos) {
-  const medias = grupos.map(mediaDe);
-  const global = medias.reduce((s, m) => s + m, 0) / (medias.length || 1);
-  let total = 0;
-  for (let i = 0; i < grupos.length; i++) {
-    total += costeGrupo(grupos[i]);
-    total += PESO_MEDIA * (medias[i] - global) ** 2;
-  }
-  total += PESO_RANGO * (Math.max(...medias) - Math.min(...medias)) ** 2;
-  return total;
-}
-
-/** Reparte la lista ya ordenada por nivel en pistas de cuatro, en serpentina. */
-function enSerpentina(ordenados, pistas) {
-  const grupos = Array.from({ length: pistas }, () => []);
-  const secuencia = [];
-  for (let i = 0; i < pistas; i++) secuencia.push(i);
-  for (let i = pistas - 1; i >= 0; i--) secuencia.push(i);
-  ordenados.forEach((j, i) => grupos[secuencia[i % secuencia.length]].push(j));
-  return grupos;
-}
-
-function rangoDe(valores, cambios = null) {
-  let max = -Infinity;
-  let min = Infinity;
-  for (let i = 0; i < valores.length; i++) {
-    const v = cambios && i in cambios ? cambios[i] : valores[i];
-    if (v > max) max = v;
-    if (v < min) min = v;
-  }
-  return max - min;
-}
-
-/* Mejora el reparto cambiando jugadores entre pistas. Cada intercambio se valora sin
- * recalcular todo (solo las dos pistas tocadas y la dispersión de medias): con 24
- * jugadores hay miles de pruebas y así la propuesta sale al instante en el móvil. */
-function afinar(grupos) {
-  const costes = grupos.map(costeGrupo);
-  const medias = grupos.map(mediaDe);
-  const global = medias.reduce((s, m) => s + m, 0) / grupos.length;
-  let rango = rangoDe(medias);
-  let antes = costes.reduce((s, c) => s + c, 0)
-    + PESO_MEDIA * medias.reduce((s, m) => s + (m - global) ** 2, 0)
-    + PESO_RANGO * rango ** 2;
-
-  for (let vuelta = 0; vuelta < 10; vuelta++) {
-    let mejorado = false;
-    for (let i = 0; i < grupos.length; i++) {
-      for (let k = i + 1; k < grupos.length; k++) {
-        for (let a = 0; a < grupos[i].length; a++) {
-          for (let b = 0; b < grupos[k].length; b++) {
-            const gi = grupos[i].slice();
-            const gk = grupos[k].slice();
-            [gi[a], gk[b]] = [gk[b], gi[a]];
-            const ci = costeGrupo(gi);
-            const ck = costeGrupo(gk);
-            const mi = mediaDe(gi);
-            const mk = mediaDe(gk);
-            /* Las dos pistas tienen cuatro jugadores, así que la media global no cambia. */
-            const rangoNuevo = rangoDe(medias, { [i]: mi, [k]: mk });
-            const intento = antes
-              - costes[i] - costes[k] + ci + ck
-              + PESO_MEDIA * ((mi - global) ** 2 + (mk - global) ** 2
-                - (medias[i] - global) ** 2 - (medias[k] - global) ** 2)
-              + PESO_RANGO * (rangoNuevo ** 2 - rango ** 2);
-            if (intento < antes - 1e-9) {
-              grupos[i] = gi;
-              grupos[k] = gk;
-              costes[i] = ci;
-              costes[k] = ck;
-              medias[i] = mi;
-              medias[k] = mk;
-              rango = rangoNuevo;
-              antes = intento;
-              mejorado = true;
-            }
-          }
-        }
-      }
-    }
-    if (!mejorado) break;
-  }
-  return grupos;
+  return PESO_APRETADO * rangoDe(grupo) ** 2 + larga.dif ** 2 + PESO_CORTA * corta.dif ** 2;
 }
 
 /**
@@ -223,42 +163,71 @@ export function emparejar(jugadores = [], opciones = {}) {
   }
 
   pistas = juegan.length / 4;
-  const ordenados = [...juegan].sort((a, b) => a.nivel - b.nivel || String(a.nombre).localeCompare(String(b.nombre)));
   const azar = mulberry32(opciones.semilla || 1);
-  const intentos = pistas <= 4 ? 40 : (pistas <= 8 ? 24 : 14);
 
-  let mejor = null;
-  for (let t = 0; t < intentos; t++) {
-    const orden = [...ordenados];
-    /* Pequeñas sacudidas: cambia parejas de vecinos de nivel, no el conjunto. */
-    const sacudidas = t === 0 ? 0 : Math.max(2, Math.round(orden.length / 4));
-    for (let s = 0; s < sacudidas; s++) {
-      const i = Math.floor(azar() * orden.length);
-      const k = Math.min(orden.length - 1, Math.max(0, i + (azar() < 0.5 ? -1 : 1)));
-      [orden[i], orden[k]] = [orden[k], orden[i]];
-    }
-    const grupos = afinar(enSerpentina(orden, pistas));
-    const coste = costeTotal(grupos);
-    if (!mejor || coste < mejor.coste - 1e-9) mejor = { grupos, coste };
+  /* Orden por nivel; entre los del mismo nivel (o a menos de una décima), la semilla decide.
+   * Es lo que hace que «otra propuesta» cambie parejas sin romper los grupos. */
+  const conSuerte = juegan.map((j) => ({ j, suerte: azar() }));
+  conSuerte.sort((a, b) => {
+    if (Math.abs(a.j.nivel - b.j.nivel) > 0.05) return a.j.nivel - b.j.nivel;
+    return a.suerte - b.suerte;
+  });
+
+  const grupos = [];
+  for (let i = 0; i < conSuerte.length; i += 4) {
+    grupos.push(conSuerte.slice(i, i + 4).map((x) => x.j));
   }
 
-  const conReparto = mejor.grupos
-    .map((grupo) => ({ grupo, reparto: mejorReparto(grupo), media: mediaDe(grupo) }))
+  /* Último repaso: si cambiar dos jugadores entre dos pistas las deja más apretadas, se
+   * hace. Los bloques consecutivos ya son lo mejor en una lista ordenada, así que aquí solo
+   * se resuelven empates de nivel; nunca se cambia un grupo apretado por uno mezclado. */
+  for (let vuelta = 0; vuelta < 4; vuelta++) {
+    let cambiado = false;
+    for (let i = 0; i < grupos.length; i++) {
+      for (let k = i + 1; k < grupos.length; k++) {
+        for (let a = 0; a < grupos[i].length; a++) {
+          for (let b = 0; b < grupos[k].length; b++) {
+            const gi = grupos[i].slice();
+            const gk = grupos[k].slice();
+            [gi[a], gk[b]] = [gk[b], gi[a]];
+            const antes = costeGrupo(grupos[i]) + costeGrupo(grupos[k]);
+            const despues = costeGrupo(gi) + costeGrupo(gk);
+            if (despues < antes - 1e-9) {
+              grupos[i] = gi;
+              grupos[k] = gk;
+              cambiado = true;
+            }
+          }
+        }
+      }
+    }
+    if (!cambiado) break;
+  }
+
+  const conReparto = grupos
+    .map((grupo) => ({ grupo, reparto: mejorReparto(grupo, azar), media: mediaDe(grupo), rango: rangoDe(grupo) }))
     .sort((a, b) => b.media - a.media)
     .map((x, i) => ({
       numero: i + 1,
       media: x.media,
+      rango: x.rango,
       jugadores: x.grupo,
-      larga: { ...x.reparto.larga, dif: x.reparto.larga.dif },
-      corta: { ...x.reparto.corta, dif: x.reparto.corta.dif },
+      larga: x.reparto.larga,
+      corta: x.reparto.corta,
     }));
 
   const mediaLarga = conReparto.reduce((s, p) => s + p.larga.dif, 0) / conReparto.length;
   const mediaCorta = conReparto.reduce((s, p) => s + p.corta.dif, 0) / conReparto.length;
   const peor = Math.max(...conReparto.map((p) => Math.max(p.larga.dif, p.corta.dif)));
+  const peorRango = Math.max(...conReparto.map((p) => p.rango));
 
-  if (peor > 0.5) {
-    avisos.push('Algún partido queda desnivelado: los niveles de hoy no dan para más sin repetir gente.');
+  /* Se avisa solo cuando la pista abarca un nivel entero o más (dos niveles de diferencia
+   * son los que duelen). Que dos pistas de 1,1,2,2 y 3,3,4,4 abarquen 1,00 es lo mejor que
+   * se puede hacer con esos ocho: avisar de eso sería ruido. */
+  for (const p of conReparto) {
+    if (p.rango > 1.0) {
+      avisos.push(`La pista ${p.numero} abarca ${p.rango.toFixed(2).replace('.', ',')} de nivel: con los que hay hoy no se puede apretar más sin dejar a alguien fuera.`);
+    }
   }
 
   return {
@@ -269,7 +238,8 @@ export function emparejar(jugadores = [], opciones = {}) {
       difLarga: mediaLarga,
       difCorta: mediaCorta,
       peor,
-      coste: mejor.coste,
+      peorRango,
+      rangoMedio: conReparto.reduce((s, p) => s + p.rango, 0) / conReparto.length,
     },
   };
 }
@@ -285,6 +255,6 @@ export function rondasDe(propuesta) {
   }));
   return [
     { clave: 'corta', titulo: 'Primera media hora', detalle: 'El partido corto: la segunda formación más igualada', partidos: corta },
-    { clave: 'larga', titulo: 'La hora', detalle: 'El partido largo: la formación más afinada al nivel', partidos: larga },
+    { clave: 'larga', titulo: 'La hora', detalle: 'El partido largo: la formación más igualada', partidos: larga },
   ];
 }

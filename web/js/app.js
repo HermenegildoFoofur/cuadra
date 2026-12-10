@@ -110,14 +110,14 @@ createApp({
     textoCalidad() {
       const c = this.propuesta && this.propuesta.calidad;
       if (!c) return '';
-      return `Largo ${textoNivel(c.difLarga)} · corto ${textoNivel(c.difCorta)}`;
+      return `Dentro de cada pista ≤ ${textoNivel(c.peorRango)} · largo ${textoNivel(c.difLarga)} · corto ${textoNivel(c.difCorta)}`;
     },
 
     pastillaCalidad() {
       const c = this.propuesta && this.propuesta.calidad;
       if (!c) return '';
-      if (c.difLarga < 0.3 && c.difCorta < 0.4) return 'pastilla-bien';
-      if (c.peor > 0.6) return 'pastilla-mal';
+      if (c.peorRango <= 0.6) return 'pastilla-bien';
+      if (c.peorRango > 1.0) return 'pastilla-mal';
       return '';
     },
 

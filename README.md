@@ -16,9 +16,11 @@ quien la usa**, no en un servidor nuestro.
 - **Ficha de cada jugador**: su nivel, de dónde parte, victorias y victorias esperadas, juegos,
   nivel de sus rivales, cuánto le mueve cada partido, la evolución partido a partido y con quién
   y contra quién ha jugado.
-- **Cuadrar la tarde**: eliges quién juega y la app reparte pistas de cuatro. En cada pista salen
-  dos formaciones —primero media hora y luego la hora— con parejas distintas. El partido largo es
-  el más igualado y el corto el siguiente, y las pistas quedan con medias parecidas.
+- **Cuadrar la tarde**: eliges quién juega y la app junta en cada pista a gente del mismo nivel
+  (un partido de los buenos y otro de los no tan buenos, no una mezcla: jugar con gente muy por
+  encima o muy por debajo no es divertido). Dentro de cada pista salen dos formaciones —media hora
+  y luego la hora— con parejas distintas y las dos parejas con la misma media; el partido largo es
+  el más igualado y el corto el otro.
 - **Todo editable**: la propuesta es solo una propuesta. Se puede cambiar a cualquiera en
   cualquier partido, añadir partidos de cualquier día y corregir marcadores. Los niveles se
   recalculan desde el historial completo.
