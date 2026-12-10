@@ -188,4 +188,44 @@ for (const p of guardados) {
 assert.ok(guardados.some((p) => [...p.parejaA, ...p.parejaB].includes('j5')), 'el cambio a mano no llegó al almacén');
 assert.ok(escrituras.some((p) => p.url.includes('/sesiones/')), 'no se guardó la sesión');
 
-console.log('OK  jugadores:', jugadores.length, '· peticiones:', peticiones.length, '· partidos guardados:', guardados.length);
+/* ------------------------------------------------ partido a mano con tres sets */
+[...document.querySelectorAll('button')].find((b) => b.textContent.includes('Añadir un partido a mano')).click();
+await dormir(60);
+const selectsEditor = [...document.querySelectorAll('select')];
+assert.equal(selectsEditor.length, 4, 'el editor no tiene los cuatro huecos');
+['j1', 'j2', 'j3', 'j4'].forEach((id, i) => {
+  selectsEditor[i].value = id;
+  selectsEditor[i].dispatchEvent(new window.Event('change', { bubbles: true }));
+});
+const poner = (el, v) => {
+  el.value = String(v);
+  el.dispatchEvent(new window.Event('input', { bubbles: true }));
+};
+let numeros = [...document.querySelectorAll('input[inputmode="numeric"]')];
+assert.equal(numeros.length, 4, 'el editor debería empezar con dos sets');
+poner(numeros[0], 6); poner(numeros[1], 4); poner(numeros[2], 2); poner(numeros[3], 6);
+await dormir(30);
+assert.ok(cuerpo().includes('sin marcador'), 'un 1-1 en sets no debe contar como resultado');
+
+[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '+ Set').click();
+await dormir(40);
+numeros = [...document.querySelectorAll('input[inputmode="numeric"]')];
+assert.equal(numeros.length, 6, 'no se añadió el tercer set');
+poner(numeros[4], 6); poner(numeros[5], 0);
+await dormir(40);
+assert.ok(cuerpo().includes('2–1 en sets'), 'el resumen de sets no cuadra');
+assert.ok(cuerpo().includes('gana la pareja A'));
+
+const antesDelGuardado = peticiones.length;
+[...document.querySelectorAll('button')].find((b) => b.textContent.includes('Guardar el partido')).click();
+for (let i = 0; i < 60 && peticiones.length === antesDelGuardado; i++) await dormir(25);
+await dormir(150);
+const conSets = peticiones.filter((p) => p.metodo === 'PUT' && p.url.includes('/partidos/')).pop();
+assert.ok(conSets, 'no se guardó el partido a mano');
+const docSets = JSON.parse(conSets.cuerpo);
+assert.deepEqual(docSets.resultado.sets, [[6, 4], [2, 6], [6, 0]]);
+assert.equal(docSets.resultado.setsA, 2);
+assert.equal(docSets.resultado.setsB, 1);
+assert.equal(docSets.resultado.ganador, 'A');
+
+console.log('OK  jugadores:', jugadores.length, '· peticiones:', peticiones.length, '· partidos guardados:', guardados.length, '· sets:', JSON.stringify(docSets.resultado.sets));

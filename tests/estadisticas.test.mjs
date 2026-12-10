@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { estadisticasDe, puntosSerie, fechaCorta } from '../web/js/estadisticas.js';
 import { calcularNiveles } from '../web/js/niveles.js';
+import { resultadoDesdeSets } from '../web/js/almacen.js';
 
 const jugadores = [
   { id: 'a', nombre: 'Ana', nivelInicial: 3.0 },
@@ -15,15 +16,15 @@ const jugadores = [
 const partidos = [
   {
     id: 'p1', fecha: '2026-12-01', hora: '19:00', parejaA: ['a', 'b'], parejaB: ['c', 'd'],
-    resultado: { juegosA: 6, juegosB: 3, ganador: 'A' }, creado: '2026-12-01T20:00:00Z',
+    resultado: resultadoDesdeSets([[6, 3], [6, 4]]), creado: '2026-12-01T20:00:00Z',
   },
   {
     id: 'p2', fecha: '2026-12-05', hora: '19:00', parejaA: ['a', 'c'], parejaB: ['b', 'd'],
-    resultado: { juegosA: 4, juegosB: 6, ganador: 'B' }, creado: '2026-12-05T20:00:00Z',
+    resultado: resultadoDesdeSets([[4, 6], [3, 6]]), creado: '2026-12-05T20:00:00Z',
   },
   {
     id: 'p3', fecha: '2026-12-08', hora: '19:00', parejaA: ['a', 'd'], parejaB: ['e', 'f'],
-    resultado: { juegosA: 6, juegosB: 2, ganador: 'A' }, creado: '2026-12-08T20:00:00Z',
+    resultado: resultadoDesdeSets([[6, 2], [6, 0]]), creado: '2026-12-08T20:00:00Z',
   },
 ];
 
@@ -35,8 +36,10 @@ test('cuenta partidos, victorias y juegos del lado correcto', () => {
   assert.equal(e.partidos, 3);
   assert.equal(e.victorias, 2);
   assert.equal(e.derrotas, 1);
-  assert.equal(e.juegosFavor, 6 + 4 + 6);
-  assert.equal(e.juegosContra, 3 + 6 + 2);
+  assert.equal(e.juegosFavor, 12 + 7 + 12);
+  assert.equal(e.juegosContra, 7 + 12 + 2);
+  assert.equal(e.filas[0].setsTexto, '6-2, 6-0');
+  assert.equal(e.filas[0].setsA, 2);
   assert.ok(e.porcentaje > 66 && e.porcentaje < 67);
 });
 

@@ -31,7 +31,9 @@ Carpeta `cuadra/` del almacén de la persona:
 
 - `cuadra/jugadores/<id>.json` — una persona: nombre, nivel de partida y, si se corrigió a mano,
   la fecha desde la que cuenta.
-- `cuadra/partidos/<id>.json` — un partido: fecha, hora, las dos parejas y el marcador.
+- `cuadra/partidos/<id>.json` — un partido: fecha, hora, las dos parejas y el marcador por sets
+  (`sets: [[6,4],[2,6],[6,0]]`, más `setsA`, `setsB`, totales de juegos y ganador). Los documentos
+  antiguos con un solo `juegosA`/`juegosB` se leen como un set de un partido.
 - `cuadra/sesiones/<id>.json` — la huella de una tarde cuadrada.
 - `cuadra/ajustes.json` — título y exigencia del cálculo.
 

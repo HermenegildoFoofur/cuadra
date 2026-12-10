@@ -52,6 +52,20 @@ cualquier otra formación cambia las dos parejas.
 Cuando los niveles no dan (cuatro jugadores de 6, 6, 6 y 2), no se disimula: se avisa de qué
 pista abarca cuánto y se deja decidir a la persona.
 
+## Partidos por sets, y el margen
+
+Un partido no es un marcador suelto: son sets, los que se jueguen (dos, tres o más). Gana quien
+gana más sets y, si quedan empatados, el partido no cuenta. El documento guarda los sets tal cual
+(`[[6,4],[2,6],[6,0]]`), los sets ganados por cada pareja, los totales de juegos y el ganador; los
+documentos anteriores, con un solo `juegosA`/`juegosB`, se leen como un set de un partido, así que
+no hubo que migrar nada.
+
+El nivel no se mueve solo por ganar o perder: el factor de margen sale de **la parte de juegos que
+se lleva el ganador sobre el total del partido**, sumando todos los sets, de 0,8 (ajustado) a 1,2
+(paliza). Perder 0-6 0-6 0-6 mueve el nivel mucho más que perder 4-6 6-2 0-6, y ganar 6-0 6-0 más
+que 7-6 7-6. No se usa el número de sets como factor porque ganar 2-0 siempre da «todos los sets»
+y exageraría un partido igualado.
+
 ## «Fijar el nivel desde ahora»
 
 Al corregir un nivel a mano se guarda el valor y una fecha de corte: los partidos anteriores

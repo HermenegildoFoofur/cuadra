@@ -18,11 +18,11 @@
   })();
 </script>
 <title>Cuadra</title>
-<link rel="stylesheet" href="tailwind.css?v=1.3.0">
-<link rel="manifest" href="manifest.webmanifest?v=1.3.0">
-<link rel="icon" href="favicon.ico?v=1.3.0" sizes="any">
-<link rel="icon" href="favicon.svg?v=1.3.0" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=1.3.0">
+<link rel="stylesheet" href="tailwind.css?v=1.4.0">
+<link rel="manifest" href="manifest.webmanifest?v=1.4.0">
+<link rel="icon" href="favicon.ico?v=1.4.0" sizes="any">
+<link rel="icon" href="favicon.svg?v=1.4.0" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=1.4.0">
 <script>
   /* El tema se decide antes de pintar: si no, parpadea. */
   (function () {
@@ -52,7 +52,7 @@
 
   <header class="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-3 px-4 pt-5">
     <div class="flex items-center gap-3">
-      <img src="favicon.svg?v=1.3.0" alt="" class="size-10 rounded-xl">
+      <img src="favicon.svg?v=1.4.0" alt="" class="size-10 rounded-xl">
       <div>
         <h1 class="text-xl leading-tight sm:text-2xl">{{ ajustes.grupo || 'Cuadra' }}</h1>
         <p class="text-xs text-tenue">Niveles y partidos de pádel</p>
@@ -293,12 +293,13 @@
                 <span class="text-tenue">contra</span> {{ fila.rivales.map(nombreDe).join(' y ') }}
               </p>
               <span class="pastilla" :class="fila.gano ? 'pastilla-bien' : 'pastilla-mal'">
-                {{ fila.juegosA }}–{{ fila.juegosB }}
+                {{ fila.setsA }}–{{ fila.setsB }} en sets
               </span>
             </div>
             <p class="mt-1 flex flex-wrap items-center gap-2 text-xs text-tenue">
               <span>{{ fila.gano ? 'Ganado' : 'Perdido' }}</span>
               <span v-if="fila.esperado !== null">· tocaba ganar el {{ conComa(fila.esperado * 100, 0) }} %</span>
+              <span v-if="fila.setsTexto">· {{ fila.setsTexto }}</span>
               <span>· nivel {{ conComa(fila.nivelAntes) }} → {{ conComa(fila.nivelDespues) }}</span>
               <span class="font-mono" :class="fila.delta > 0 ? 'text-exito' : 'text-peligro'">{{ textoDelta(fila.delta) }}</span>
               <button class="boton-enlace ml-auto" type="button" @click="editarPartidoDesdeFicha(fila.partidoId)">Abrir</button>
@@ -431,19 +432,28 @@
 
           <p v-if="repetidoEn(b)" class="mt-2 text-xs text-peligro">Hay un jugador repetido en este partido.</p>
 
-          <div class="fila mt-3">
-            <div class="w-24">
-              <label class="etiqueta">Juegos A</label>
-              <input class="campo mono" type="number" min="0" max="30" v-model.number="b.juegosA" inputmode="numeric">
+          <div class="mt-3">
+            <p class="etiqueta mb-1">Sets</p>
+            <div class="pila" v-for="(set, s) in b.sets" :key="'s' + s">
+              <div class="fila">
+                <span class="w-14 text-xs text-tenue">Set {{ s + 1 }}</span>
+                <input class="campo mono w-16" type="number" min="0" max="30" inputmode="numeric"
+                       v-model.number="set[0]" :aria-label="'Juegos de la pareja A en el set ' + (s + 1)">
+                <span class="text-tenue">–</span>
+                <input class="campo mono w-16" type="number" min="0" max="30" inputmode="numeric"
+                       v-model.number="set[1]" :aria-label="'Juegos de la pareja B en el set ' + (s + 1)">
+                <button class="boton-suave px-2 py-1 text-xs" type="button"
+                        v-if="b.sets.length > 1" @click="quitarSet(b, s)">Quitar set</button>
+              </div>
             </div>
-            <div class="w-24">
-              <label class="etiqueta">Juegos B</label>
-              <input class="campo mono" type="number" min="0" max="30" v-model.number="b.juegosB" inputmode="numeric">
+            <div class="fila mt-2">
+              <button class="boton-suave px-3 py-1 text-xs" type="button" @click="agregarSet(b)">+ Set</button>
+              <span class="pastilla">{{ resultadoDe(b) }}</span>
+              <span class="text-xs text-tenue" v-if="ganadorDe(b)">{{ ganadorDe(b) }}</span>
+              <button class="boton-peligro ml-auto px-3 py-1 text-xs" type="button" @click="quitarBorrador(b.clave)">
+                Quitar
+              </button>
             </div>
-            <span class="pastilla">{{ resultadoDe(b) }}</span>
-            <button class="boton-peligro ml-auto px-3 py-1 text-xs" type="button" @click="quitarBorrador(b.clave)">
-              Quitar
-            </button>
           </div>
         </article>
       </div>
@@ -514,16 +524,25 @@
 
         <p v-if="repetidoEn(editor)" class="mt-2 text-xs text-peligro">Hay un jugador repetido en este partido.</p>
 
-        <div class="fila mt-3">
-          <div class="w-24">
-            <label class="etiqueta">Juegos A</label>
-            <input class="campo mono" type="number" min="0" max="30" v-model.number="editor.juegosA" inputmode="numeric">
+        <div class="mt-3">
+          <p class="etiqueta mb-1">Sets</p>
+          <div class="pila" v-for="(set, s) in editor.sets" :key="'es' + s">
+            <div class="fila">
+              <span class="w-14 text-xs text-tenue">Set {{ s + 1 }}</span>
+              <input class="campo mono w-16" type="number" min="0" max="30" inputmode="numeric"
+                     v-model.number="set[0]" :aria-label="'Juegos de la pareja A en el set ' + (s + 1)">
+              <span class="text-tenue">–</span>
+              <input class="campo mono w-16" type="number" min="0" max="30" inputmode="numeric"
+                     v-model.number="set[1]" :aria-label="'Juegos de la pareja B en el set ' + (s + 1)">
+              <button class="boton-suave px-2 py-1 text-xs" type="button"
+                      v-if="editor.sets.length > 1" @click="quitarSet(editor, s)">Quitar set</button>
+            </div>
           </div>
-          <div class="w-24">
-            <label class="etiqueta">Juegos B</label>
-            <input class="campo mono" type="number" min="0" max="30" v-model.number="editor.juegosB" inputmode="numeric">
+          <div class="fila mt-2">
+            <button class="boton-suave px-3 py-1 text-xs" type="button" @click="agregarSet(editor)">+ Set</button>
+            <span class="pastilla">{{ resultadoDe(editor) }}</span>
+            <span class="text-xs text-tenue" v-if="ganadorDe(editor)">{{ ganadorDe(editor) }}</span>
           </div>
-          <span class="pastilla">{{ resultadoDe(editor) }}</span>
         </div>
 
         <div class="fila mt-4">
@@ -546,7 +565,8 @@
                 <b>{{ nombresEquipo(p.parejaB) }}</b>
               </p>
               <p class="mt-1 flex flex-wrap gap-1">
-                <span class="pastilla" v-if="p.resultado">{{ p.resultado.juegosA }} – {{ p.resultado.juegosB }}</span>
+                <span class="pastilla" v-if="p.resultado">{{ p.resultado.setsA }}–{{ p.resultado.setsB }} en sets</span>
+                <span class="pastilla" v-if="p.resultado">{{ setsTexto(p.resultado.sets) }}</span>
                 <span class="pastilla pastilla-mal" v-else>sin marcador</span>
                 <span class="pastilla" v-if="p.ronda">{{ p.ronda === 'larga' ? 'la hora' : 'media hora' }}</span>
                 <span class="pastilla" v-if="p.pista">pista {{ p.pista }}</span>
@@ -660,6 +680,6 @@
 </div>
 
 <script src="vue.global.prod.js"></script>
-<script type="module" src="js/app.js?v=1.3.0"></script>
+<script type="module" src="js/app.js?v=1.4.0"></script>
 </body>
 </html>

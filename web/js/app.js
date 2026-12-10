@@ -5,7 +5,7 @@
  * un partido suelto de otro día. Todo lo que se guarda son partidos; los niveles se
  * recalculan desde ellos en cada cambio.
  */
-import { Almacen, jugadorNuevo, idNuevo, hoy, normalizarPartido } from './almacen.js';
+import { Almacen, jugadorNuevo, idNuevo, hoy, normalizarPartido, resultadoDesdeSets } from './almacen.js';
 import { AJUSTES_POR_DEFECTO, etapaDe, textoNivel, textoDelta, limitarNivel, calcularNiveles, equilibrioDe } from './niveles.js';
 import { emparejar } from './emparejar.js';
 import { estadisticasDe, puntosSerie, fechaCorta, conComa } from './estadisticas.js';
@@ -16,12 +16,8 @@ const CLAVE_DIR = 'cuadra:dir';
 
 const { createApp } = window.Vue;
 
-const marcadorValido = (a, b) => {
-  if (a === '' || b === '' || a === null || b === null || a === undefined || b === undefined) return false;
-  const x = Number(a);
-  const y = Number(b);
-  return Number.isFinite(x) && Number.isFinite(y) && x !== y && x >= 0 && y >= 0;
-};
+/** Un set vacío de un partido nuevo: dos casillas sin rellenar. */
+const setsVacios = () => [['', ''], ['', '']];
 
 createApp({
   data() {
@@ -415,8 +411,7 @@ createApp({
             ronda,
             parejaA: m.parejaA.map((j) => j.id),
             parejaB: m.parejaB.map((j) => j.id),
-            juegosA: '',
-            juegosB: '',
+            sets: setsVacios(),
           });
         }
       }
@@ -477,8 +472,28 @@ createApp({
     },
 
     resultadoDe(o) {
-      if (!marcadorValido(o.juegosA, o.juegosB)) return 'sin marcador';
-      return `${o.juegosA} – ${o.juegosB}`;
+      const r = resultadoDesdeSets(o.sets);
+      if (!r) return 'sin marcador';
+      return `${r.setsA}–${r.setsB} en sets`;
+    },
+
+    ganadorDe(o) {
+      const r = resultadoDesdeSets(o.sets);
+      if (!r) return '';
+      return r.ganador === 'A' ? 'gana la pareja A' : 'gana la pareja B';
+    },
+
+    setsTexto(sets) {
+      return (sets || []).map(([a, b]) => `${a}-${b}`).join(', ');
+    },
+
+    agregarSet(o) {
+      if (!Array.isArray(o.sets)) o.sets = setsVacios();
+      if (o.sets.length < 9) o.sets.push(['', '']);
+    },
+
+    quitarSet(o, i) {
+      if (Array.isArray(o.sets) && o.sets.length > 1) o.sets.splice(i, 1);
     },
 
     docDeBorrador(b, sesionId) {
@@ -492,9 +507,7 @@ createApp({
         ronda: b.ronda,
         origen: 'propuesta',
         sesionId,
-        resultado: marcadorValido(b.juegosA, b.juegosB)
-          ? { juegosA: Number(b.juegosA), juegosB: Number(b.juegosB) }
-          : null,
+        resultado: resultadoDesdeSets(b.sets),
         creado: new Date().toISOString(),
       });
     },
@@ -539,7 +552,7 @@ createApp({
       this.mensaje = '';
       this.editor = {
         id: '', fecha: hoy(), hora: '', parejaA: ['', ''], parejaB: ['', ''],
-        juegosA: '', juegosB: '', origen: 'manual', pista: null, ronda: '', sesionId: '',
+        sets: setsVacios(), origen: 'manual', pista: null, ronda: '', sesionId: '',
       };
     },
 
@@ -551,8 +564,9 @@ createApp({
         hora: p.hora,
         parejaA: [...p.parejaA],
         parejaB: [...p.parejaB],
-        juegosA: p.resultado ? p.resultado.juegosA : '',
-        juegosB: p.resultado ? p.resultado.juegosB : '',
+        sets: p.resultado && p.resultado.sets && p.resultado.sets.length
+          ? p.resultado.sets.map(([a, b]) => [a, b])
+          : setsVacios(),
         origen: p.origen,
         pista: p.pista,
         ronda: p.ronda,
@@ -584,15 +598,13 @@ createApp({
           ronda: e.ronda,
           origen: e.origen || 'manual',
           sesionId: e.sesionId,
-          resultado: marcadorValido(e.juegosA, e.juegosB)
-            ? { juegosA: Number(e.juegosA), juegosB: Number(e.juegosB) }
-            : null,
+          resultado: resultadoDesdeSets(e.sets),
           creado: new Date().toISOString(),
         });
         await this.almacen.guardarPartido(doc);
         this.partidos = [...this.almacen.partidos];
         this.editor = null;
-        this.avisar(marcadorValido(e.juegosA, e.juegosB)
+        this.avisar(doc.resultado
           ? 'Partido guardado. Los niveles ya están recalculados.'
           : 'Partido guardado sin marcador: no mueve niveles hasta que lo pongas.');
       } catch (err) {

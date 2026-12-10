@@ -22,6 +22,9 @@ const media = (valores) => (valores.length ? valores.reduce((s, v) => s + v, 0) 
 
 const conComa = (n, decimales = 2) => (Number.isFinite(n) ? n.toFixed(decimales).replace('.', ',') : '—');
 
+/** «6-4, 2-6, 6-0» a partir de los sets guardados. */
+const textoSets = (sets) => (Array.isArray(sets) ? sets.map(([a, b]) => `${a}-${b}`).join(', ') : '');
+
 /** "5 de diciembre" a partir de YYYY-MM-DD, sin sustos de zona horaria. */
 export function fechaCorta(fecha) {
   const f = String(fecha || '').slice(0, 10);
@@ -80,6 +83,10 @@ export function estadisticasDe(id, datos = {}) {
         rivales: [...rivales],
         juegosA: r ? r.juegosA : null,
         juegosB: r ? r.juegosB : null,
+        sets: r && Array.isArray(r.sets) ? r.sets : [],
+        setsA: r ? r.setsA : 0,
+        setsB: r ? r.setsB : 0,
+        setsTexto: r ? textoSets(r.sets) : '',
         gano,
         delta: h.delta,
         nivelAntes: h.antes,
@@ -177,10 +184,10 @@ export function estadisticasDe(id, datos = {}) {
       + ` (${movimiento >= 0 ? '+' : '-'}${conComa(Math.abs(movimiento))}).`);
     if (mejor && mejor.delta > 0.005) {
       resumen.push(`Lo que más le subió fue el partido del ${fechaCorta(mejor.fecha)} con ${nombreDe(mejor.companero)}`
-        + ` contra ${mejor.rivales.map(nombreDe).join(' y ')} (${mejor.juegosA}–${mejor.juegosB}, ${mejor.delta >= 0 ? '+' : ''}${conComa(mejor.delta)}).`);
+        + ` contra ${mejor.rivales.map(nombreDe).join(' y ')} (${mejor.setsTexto}, ${mejor.delta >= 0 ? '+' : ''}${conComa(mejor.delta)}).`);
     }
     if (peor && peor.delta < -0.005) {
-      resumen.push(`Y lo que más le bajó, el del ${fechaCorta(peor.fecha)} (${peor.juegosA}–${peor.juegosB}, ${conComa(peor.delta)}).`);
+      resumen.push(`Y lo que más le bajó, el del ${fechaCorta(peor.fecha)} (${peor.setsTexto}, ${conComa(peor.delta)}).`);
     }
     if (racha && racha.cuantos >= 2) {
       resumen.push(`Ahora lleva ${racha.cuantos} ${racha.gana ? 'victorias' : 'derrotas'} seguidas.`);

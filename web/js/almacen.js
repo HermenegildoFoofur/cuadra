@@ -43,24 +43,50 @@ export function normalizarJugador(doc) {
   };
 }
 
+/** Los sets que se pueden contar: dos números y un ganador claro en cada uno. */
+export function setsValidos(sets) {
+  if (!Array.isArray(sets)) return [];
+  return sets
+    .map((s) => [Number(s && s[0]), Number(s && s[1])])
+    .filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b) && a >= 0 && b >= 0 && a !== b);
+}
+
+/**
+ * De los sets al resultado de un partido.
+ * Gana quien gana más sets; si quedan empatados, no hay resultado (no cuenta).
+ * Se guardan también los totales de juegos, que son los que dan el «por cuánto».
+ */
+export function resultadoDesdeSets(sets) {
+  const limpios = setsValidos(sets);
+  if (!limpios.length) return null;
+  const setsA = limpios.filter(([a, b]) => a > b).length;
+  const setsB = limpios.filter(([a, b]) => b > a).length;
+  if (setsA === setsB) return null;
+  const juegosA = limpios.reduce((s, [a]) => s + a, 0);
+  const juegosB = limpios.reduce((s, [, b]) => s + b, 0);
+  return { sets: limpios, setsA, setsB, juegosA, juegosB, ganador: setsA > setsB ? 'A' : 'B' };
+}
+
 /** Un partido, con el resultado opcional. Sin resultado no mueve niveles. */
 export function normalizarPartido(doc) {
   if (!doc || !doc.id) return null;
   const parejaA = Array.isArray(doc.parejaA) ? doc.parejaA.map(String).slice(0, 2) : [];
   const parejaB = Array.isArray(doc.parejaB) ? doc.parejaB.map(String).slice(0, 2) : [];
-  const r = doc.resultado || {};
-  const juegosA = Number(r.juegosA);
-  const juegosB = Number(r.juegosB);
-  const hayResultado = Number.isFinite(juegosA) && Number.isFinite(juegosB) && juegosA !== juegosB;
+  const r = doc.resultado || null;
+  /* Documentos nuevos: `sets`. Antiguos: un solo `juegosA`/`juegosB`, que se lee como un set. */
+  let resultado = null;
+  if (r && Array.isArray(r.sets) && r.sets.length) {
+    resultado = resultadoDesdeSets(r.sets);
+  } else if (r && Number.isFinite(Number(r.juegosA)) && Number.isFinite(Number(r.juegosB))) {
+    resultado = resultadoDesdeSets([[Number(r.juegosA), Number(r.juegosB)]]);
+  }
   return {
     id: String(doc.id),
     fecha: String(doc.fecha || hoy()).slice(0, 10),
     hora: String(doc.hora || '').slice(0, 5),
     parejaA,
     parejaB,
-    resultado: hayResultado
-      ? { juegosA, juegosB, ganador: juegosA > juegosB ? 'A' : 'B' }
-      : null,
+    resultado,
     pista: doc.pista ?? null,
     ronda: doc.ronda === 'corta' || doc.ronda === 'larga' ? doc.ronda : '',
     origen: doc.origen === 'propuesta' ? 'propuesta' : 'manual',

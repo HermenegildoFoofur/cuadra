@@ -58,14 +58,28 @@ export function textoDelta(delta) {
   return signo + Math.abs(d).toFixed(2).replace('.', ',');
 }
 
-/** Cuánto pesa el marcador: de 0,8 (ajustado) a 1,2 (paliza). */
+/**
+ * Cuánto pesa el marcador: de 0,8 (partido ajustado) a 1,2 (paliza).
+ *
+ * Se mira **la cuota de juegos del ganador sobre el total del partido**, contando todos los
+ * sets: un 6-0 6-0 6-0 (18-0) mueve el nivel al máximo, y un 6-4 2-6 6-0 (14-10 a favor, con
+ * un set perdido) se queda cerca de lo normal. Da igual cuántos sets se jueguen: se suman.
+ * Si el documento es de los antiguos y solo tiene `juegosA`/`juegosB`, se usan esos.
+ */
 export function factorMargen(resultado) {
-  const a = Number(resultado && resultado.juegosA);
-  const b = Number(resultado && resultado.juegosB);
+  let a;
+  let b;
+  const sets = Array.isArray(resultado && resultado.sets) ? resultado.sets : null;
+  if (sets && sets.length) {
+    a = sets.reduce((s, x) => s + (Number(x && x[0]) || 0), 0);
+    b = sets.reduce((s, x) => s + (Number(x && x[1]) || 0), 0);
+  } else {
+    a = Number(resultado && resultado.juegosA);
+    b = Number(resultado && resultado.juegosB);
+  }
   const total = a + b;
   if (!Number.isFinite(a) || !Number.isFinite(b) || total <= 0 || a === b) return 1;
-  const ganador = Math.max(a, b);
-  const cuota = ganador / total;            // 0,5 .. 1
+  const cuota = Math.max(a, b) / total;      // 0,5 .. 1
   return 0.8 + 0.4 * Math.min(1, Math.max(0, (cuota - 0.5) / 0.5));
 }
 
