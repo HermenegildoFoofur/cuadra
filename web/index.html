@@ -206,7 +206,7 @@
     </section>
 
     <!-- ------------------------------------------------------- ficha del jugador -->
-    <section v-else-if="pestana === 'jugador'">
+    <section v-else-if="pestana === 'jugador'" class="pila-ancha">
       <a class="boton-enlace mb-3 text-sm" :href="rutaDe('jugadores')" @click.prevent="irA('jugadores')">◀ Volver a jugadores</a>
 
       <div class="caja" v-if="ficha">
