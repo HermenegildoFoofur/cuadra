@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#007aff">
+<title>Cómo se calcula el nivel · Cuadra</title>
+<link rel="stylesheet" href="tailwind.css?v=1.2.0">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script>
+  (function () {
+    try {
+      var guardado = localStorage.getItem('cuadra:tema');
+      var oscuro = guardado ? guardado === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.setAttribute('data-theme', oscuro ? 'dark' : 'light');
+    } catch (e) {}
+  })();
+</script>
+</head>
+<body>
+
+<header class="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-3 px-4 pt-5">
+  <div class="flex items-center gap-3">
+    <img src="favicon.svg" alt="" class="size-10 rounded-xl">
+    <div>
+      <h1 class="text-xl leading-tight sm:text-2xl">Cómo se calcula el nivel</h1>
+      <p class="text-xs text-tenue">Cuadra · pádel por niveles</p>
+    </div>
+  </div>
+  <a class="boton-suave" href="./">◀ Volver a Cuadra</a>
+</header>
+
+<main class="mx-auto w-full max-w-3xl px-4 pb-16 pt-4">
+
+  <section class="caja">
+    <h2 class="text-lg">En una frase</h2>
+    <p class="mt-2 text-sm">
+      Cada partido compara la media de las dos parejas, calcula qué probabilidad tenía cada una de
+      ganar y mueve el nivel de cada jugador hacia el resultado. Cuánto se mueve depende de su
+      fiabilidad (quién lleva pocos partidos se coloca rápido y quién lleva muchos se mueve poco) y
+      del marcador. El nivel nunca se guarda: se recalcula desde el historial cada vez que se abre
+      la app o se toca un partido.
+    </p>
+    <p class="mt-2 text-sm">
+      Es una <b>aproximación razonable</b> al sistema de Playtomic, no su fórmula: la de Playtomic no
+      está publicada, solo se sabe lo que cuenta su ayuda (resultado, nivel de los rivales, nivel de
+      la pareja, fiabilidad y que los amistosos no cuentan).
+    </p>
+  </section>
+
+  <section class="caja">
+    <h2 class="text-lg">1. La escala: de 0 a 7</h2>
+    <p class="mt-2 text-sm">
+      Los niveles van de 0 a 7 con dos decimales. Cada unidad es una etapa de desarrollo:
+    </p>
+    <div class="mt-3 divide-y divide-borde">
+      <div class="py-2"><b>0 – 1 · Principiante</b> — empieza; poco bagaje, todavía sin paredes.</div>
+      <div class="py-2"><b>1 – 2 · Aprendiz</b> — ya juega, pero le cuesta el cristal y no distingue ataque de defensa.</div>
+      <div class="py-2"><b>2 – 3 · En desarrollo</b> — se coloca, comete errores no forzados y empieza a usar la pared.</div>
+      <div class="py-2"><b>3 – 4 · Coordinado</b> — se mueve bien, usa las paredes y sube a la red.</div>
+      <div class="py-2"><b>4 – 5 · Sólido</b> — fundamentos buenos, distingue ataque y defensa, falla poco.</div>
+      <div class="py-2"><b>5 – 6 · Avanzado</b> — alterna ataque y defensa, lee el partido y se adapta.</div>
+      <div class="py-2"><b>6 – 7 · Competición</b> — compite en torneos federados.</div>
+    </div>
+    <p class="ayuda">
+      La etapa es solo una etiqueta para leer el número; lo que manda son los partidos.
+    </p>
+  </section>
+
+  <section class="caja">
+    <h2 class="text-lg">2. De dónde parte cada jugador</h2>
+    <p class="mt-2 text-sm">
+      Al darlo de alta se le pone un nivel de partida (el que ya tenga en otro sitio, o el que le
+      parezca). Ese número no se queda fijo: es el punto desde el que se aplican sus partidos.
+    </p>
+    <p class="mt-2 text-sm">
+      Si se corrige el nivel a mano, se guarda el valor y una fecha de corte: los partidos
+      <b>anteriores</b> a esa fecha dejan de contar para esa persona y los posteriores se aplican
+      sobre el nivel nuevo. Es la forma de arreglar un nivel mal puesto sin borrar historial.
+    </p>
+  </section>
+
+  <section class="caja">
+    <h2 class="text-lg">3. El cálculo, paso a paso</h2>
+
+    <h3 class="mt-4 text-base">a) La fuerza de cada pareja</h3>
+    <p class="mt-1 text-sm">
+      Es la media de los dos niveles. No se suma: una pareja de 3,60 y 3,10 juega como 3,35.
+    </p>
+
+    <h3 class="mt-4 text-base">b) Lo que tocaba ganar</h3>
+    <p class="mt-1 text-sm">
+      Con la diferencia entre las dos medias se calcula la probabilidad de que gane cada pareja:
+    </p>
+    <p class="dato mt-2">E = 1 / (1 + 10^((media rival − media propia) / D))</p>
+    <p class="mt-2 text-sm">
+      Con <b>D = 1,5</b>, media décima de diferencia mueve poco y medio punto ya decanta el partido:
+    </p>
+    <div class="mt-2 divide-y divide-borde">
+      <div class="flex justify-between py-1 text-sm"><span>0,25 de diferencia</span><span class="mono">59,5 %</span></div>
+      <div class="flex justify-between py-1 text-sm"><span>0,50 de diferencia</span><span class="mono">68,3 %</span></div>
+      <div class="flex justify-between py-1 text-sm"><span>0,75 de diferencia</span><span class="mono">76,0 %</span></div>
+      <div class="flex justify-between py-1 text-sm"><span>1,00 de diferencia</span><span class="mono">82,3 %</span></div>
+      <div class="flex justify-between py-1 text-sm"><span>1,50 de diferencia</span><span class="mono">90,9 %</span></div>
+    </div>
+    <p class="ayuda">
+      Esa probabilidad es la del jugador mejor situado, contra alguien de su mismo nivel (50 %).
+    </p>
+
+    <h3 class="mt-4 text-base">c) Cuánto le mueve: la fiabilidad</h3>
+    <p class="mt-1 text-sm">
+      El movimiento máximo por partido baja con los partidos jugados: quien empieza puede saltar
+      hasta 0,45; a partir de unos quince partidos se queda en 0,10. Así el primero que se apunta
+      se coloca rápido y quien lleva veinte partidos no cambia de escalón por un mal día.
+    </p>
+    <p class="dato mt-2">K = 0,10 + 0,35 · (1 − partidos / 15)</p>
+    <div class="mt-2 divide-y divide-borde">
+      <div class="flex justify-between py-1 text-sm"><span>Sin partidos</span><span class="mono">0,45</span></div>
+      <div class="flex justify-between py-1 text-sm"><span>3 partidos</span><span class="mono">0,38</span></div>
+      <div class="flex justify-between py-1 text-sm"><span>5 partidos</span><span class="mono">0,33</span></div>
+      <div class="flex justify-between py-1 text-sm"><span>8 partidos</span><span class="mono">0,26</span></div>
+      <div class="flex justify-between py-1 text-sm"><span>12 partidos</span><span class="mono">0,17</span></div>
+      <div class="flex justify-between py-1 text-sm"><span>15 o más</span><span class="mono">0,10</span></div>
+    </div>
+
+    <h3 class="mt-4 text-base">d) El marcador</h3>
+    <p class="mt-1 text-sm">
+      Un 6-0 dice más que un 6-4. El factor va de 0,8 (partido igualado) a 1,2 (paliza), según la
+      parte de juegos que se lleva el ganador:
+    </p>
+    <div class="mt-2 divide-y divide-borde">
+      <div class="flex justify-between py-1 text-sm"><span>6-4 o 7-5</span><span class="mono">0,88 – 0,87</span></div>
+      <div class="flex justify-between py-1 text-sm"><span>6-3</span><span class="mono">0,93</span></div>
+      <div class="flex justify-between py-1 text-sm"><span>6-2</span><span class="mono">1,00</span></div>
+      <div class="flex justify-between py-1 text-sm"><span>6-0</span><span class="mono">1,20</span></div>
+    </div>
+    <p class="ayuda">
+      Se puede desactivar en los ajustes finos: entonces todos los resultados mueven igual.
+    </p>
+
+    <h3 class="mt-4 text-base">e) El nivel nuevo</h3>
+    <p class="dato mt-2">nivel nuevo = nivel + K · (resultado − esperado) · factor del marcador</p>
+    <p class="mt-2 text-sm">
+      <b>Resultado</b> es 1 si gana y 0 si pierde. Si gana cuando tocaba (esperado alto), sube poco;
+      si gana cuando no tocaba, sube mucho. Y nunca se sale de la escala: se queda entre 0 y 7.
+    </p>
+  </section>
+
+  <section class="caja">
+    <h2 class="text-lg">4. Un partido de ejemplo, con números</h2>
+    <p class="mt-2 text-sm">
+      Ana (3,60, primera vez) y Dani (3,10, doce partidos) ganan 6-4 a Bea (3,20, cinco partidos) y
+      Carla (3,00, veinte partidos).
+    </p>
+    <div class="mt-3 divide-y divide-borde">
+      <div class="py-2 text-sm"><b>Medias:</b> Ana y Dani 3,35 · Bea y Carla 3,10 → 0,25 de diferencia.</div>
+      <div class="py-2 text-sm"><b>Probabilidad de Ana y Dani:</b> 59,5 % (la de Bea y Carla, 40,5 %).</div>
+      <div class="py-2 text-sm"><b>Marcador:</b> 6-4 → factor 0,88.</div>
+      <div class="py-2 text-sm"><b>Ana:</b> K 0,45 → 0,45 · (1 − 0,595) · 0,88 = <b>+0,16</b> → 3,76.</div>
+      <div class="py-2 text-sm"><b>Dani:</b> K 0,17 → 0,17 · 0,405 · 0,88 = <b>+0,06</b> → 3,16.</div>
+      <div class="py-2 text-sm"><b>Bea:</b> K 0,33 → 0,33 · (0 − 0,405) · 0,88 = <b>−0,12</b> → 3,08.</div>
+      <div class="py-2 text-sm"><b>Carla:</b> K 0,10 → 0,10 · (−0,405) · 0,88 = <b>−0,04</b> → 2,96.</div>
+    </div>
+    <p class="ayuda">
+      Los cuatro pierden y ganan los mismos juegos, pero Ana se mueve cuatro veces más que Carla:
+      es su primer partido. Bea baja más que Carla porque lleva menos partidos.
+    </p>
+    <p class="mt-2 text-sm">
+      Si el mismo partido acaba 6-0, el factor pasa a 1,20 y todo se mueve un 36 % más:
+      Ana +0,22, Dani +0,08, Bea −0,16, Carla −0,05.
+    </p>
+  </section>
+
+  <section class="caja">
+    <h2 class="text-lg">5. Partidos que no cuentan</h2>
+    <ul class="mt-2 list-disc space-y-1 pl-5 text-sm">
+      <li>Los que no tienen marcador: se guardan como pendientes, pero no mueven nada.</li>
+      <li>Los que son anteriores a una corrección de nivel de ese jugador.</li>
+      <li>Los que tienen a alguien repetido o a un jugador borrado: la app los ignora enteros en vez
+        de inventarse una pareja.</li>
+    </ul>
+  </section>
+
+  <section class="caja">
+    <h2 class="text-lg">6. Por qué se recalcula todo</h2>
+    <p class="mt-2 text-sm">
+      Guardar el nivel y irlo sumando partido a partido parece más simple, pero en cuanto se corrige
+      un marcador de hace un mes o se cambia a un jugador de un partido, los números guardados dejan
+      de cuadrar y no hay forma de saber dónde se torció. Recalcular desde el historial completo
+      cuesta microsegundos y hace que cualquier corrección sea segura: lo que se ve es siempre lo
+      que dicen los partidos.
+    </p>
+  </section>
+
+  <section class="caja">
+    <h2 class="text-lg">7. Y los emparejamientos de la tarde</h2>
+    <p class="mt-2 text-sm">
+      No es azar. Primero se ordenan los jugadores por nivel y se reparten en pistas de cuatro «en
+      serpentina» (el mejor con el peor de cada grupo), para que todas las pistas tengan una media
+      parecida: si no, siempre hay una pista de los buenos.
+    </p>
+    <p class="mt-2 text-sm">
+      En cada grupo de cuatro se prueban las tres formas de hacer dos parejas. Cada una se valora
+      con la diferencia de medias de su partido, pesando algo menos el segundo:
+      <span class="mono">diferencia del largo² + 0,85 · diferencia del corto²</span>. Se queda la
+      mejor combinación: el partido largo es el más igualado y el corto el siguiente. En un grupo de
+      cuatro, cualquier otra formación cambia las dos parejas, así que nadie repite compañero.
+    </p>
+    <p class="mt-2 text-sm">
+      Después se intentan intercambios de jugadores entre pistas y se aceptan solo si mejoran el
+      conjunto, contando también que las medias de las pistas no se separen. Se prueban varios
+      repartos de partida con una semilla: la misma lista y la misma semilla dan siempre la misma
+      propuesta, y «otra propuesta» solo cambia la semilla.
+    </p>
+    <p class="mt-2 text-sm">
+      Quien descansa es quien menos partidos lleva; a igualdad, el de nivel más bajo. Nunca al azar:
+      a la tercera semana se nota.
+    </p>
+  </section>
+
+  <section class="caja">
+    <h2 class="text-lg">8. Lo que no hace</h2>
+    <ul class="mt-2 list-disc space-y-1 pl-5 text-sm">
+      <li>No es la fórmula de Playtomic. Se parece en la escala y en las ideas; los números no tienen
+        por qué coincidir con los suyos.</li>
+      <li>No mide la sinergia de una pareja concreta (dos jugadores que se entienden muy bien no
+        suben por jugar juntos más allá de ganar).</li>
+      <li>No tiene en cuenta historial cruzado («a este siempre le gano»), ni edad, ni si alguien
+        venía de una lesión.</li>
+      <li>Con pocos partidos el nivel es una estimación: quince o veinte partidos es cuando empieza a
+        leerse en serio.</li>
+    </ul>
+  </section>
+
+  <p class="mt-6 text-center">
+    <a class="boton-principal" href="./">Volver a Cuadra</a>
+  </p>
+</main>
+
+</body>
+</html>

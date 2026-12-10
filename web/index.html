@@ -1,0 +1,653 @@
+<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#007aff">
+<script>
+  /* La app vive en una carpeta (en GitHub Pages, /cuadra/) y las secciones son rutas:
+     /cuadra/partidos, /cuadra/jugador/j-1. Sin esta base, al abrir una ruta profunda el
+     CSS y el JS se pedirían a /cuadra/partidos/tailwind.css. Se calcula de la dirección:
+     todo lo que va antes de la primera sección conocida es la raíz de la app. */
+  (function () {
+    var m = location.pathname.match(/^(.*?)\/(jugadores|jugador|cuadrar|partidos|ajustes)(\/.*)?$/);
+    var raiz = m ? m[1] + '/' : location.pathname.replace(/[^/]*$/, '');
+    var base = document.createElement('base');
+    base.href = raiz;
+    document.head.appendChild(base);
+  })();
+</script>
+<title>Cuadra</title>
+<link rel="stylesheet" href="tailwind.css?v=1.2.0">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script>
+  /* El tema se decide antes de pintar: si no, parpadea. */
+  (function () {
+    try {
+      var guardado = localStorage.getItem('cuadra:tema');
+      var oscuro = guardado ? guardado === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.setAttribute('data-theme', oscuro ? 'dark' : 'light');
+    } catch (e) {}
+  })();
+</script>
+<style>
+  #cargando { position: fixed; inset: 0; display: grid; place-content: center; gap: .5rem;
+    text-align: center; background: var(--tono-fondo, #f5f5f7); color: var(--tono-tenue, #6e6e73);
+    font-family: "Cuprum", system-ui, sans-serif; z-index: 50; }
+  #cargando b { color: var(--tono-texto, #1d1d1f); font-size: 1.4rem; }
+  #cargando .rueda { width: 2rem; height: 2rem; margin: 0 auto; border-radius: 999px;
+    border: 3px solid var(--tono-borde, #dcdce0); border-top-color: var(--tono-acento, #007aff);
+    animation: girar .9s linear infinite; }
+  @keyframes girar { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<div id="cargando"><div class="rueda"></div><b>Cuadra</b><small>cargando…</small></div>
+
+<div id="app" v-cloak>
+
+  <header class="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-3 px-4 pt-5">
+    <div class="flex items-center gap-3">
+      <img src="favicon.svg" alt="" class="size-10 rounded-xl">
+      <div>
+        <h1 class="text-xl leading-tight sm:text-2xl">{{ ajustes.grupo || 'Cuadra' }}</h1>
+        <p class="text-xs text-tenue">Niveles y partidos de pádel</p>
+      </div>
+    </div>
+    <div class="fila">
+      <span class="pastilla" v-if="cuenta">
+        <span class="text-exito">●</span> {{ cuenta.dir }}
+      </span>
+      <button class="boton-suave px-3 py-2" type="button" @click="alternarTema"
+              :aria-label="tema === 'dark' ? 'Poner el tema claro' : 'Poner el tema oscuro'">
+        {{ tema === 'dark' ? '☀️' : '🌙' }}
+      </button>
+    </div>
+  </header>
+
+  <nav class="mx-auto mt-4 flex w-full max-w-3xl gap-2 overflow-x-auto px-4 pb-1">
+    <a v-for="p in pestanas" :key="p.clave"
+       class="shrink-0 rounded-lg border px-3 py-2 text-sm no-underline transition"
+       :class="(pestana === p.clave || (p.clave === 'jugadores' && pestana === 'jugador')) ? 'border-acento bg-superficie font-semibold text-texto' : 'border-borde bg-superficie-2 text-tenue'"
+       :href="rutaDe(p.clave)" @click.prevent="irA(p.clave)">{{ p.nombre }}</a>
+  </nav>
+
+  <main class="mx-auto w-full max-w-3xl px-4 pb-16 pt-3">
+
+    <p v-if="mensaje" class="mb-3 rounded-lg border border-peligro/40 bg-peligro/10 px-3 py-2 text-sm text-peligro">
+      {{ mensaje }}
+    </p>
+    <p v-if="aviso" class="mb-3 rounded-lg border border-exito/40 bg-exito/10 px-3 py-2 text-sm text-exito">
+      {{ aviso }}
+    </p>
+
+    <!-- ------------------------------------------------------- sin cuenta -->
+    <section v-if="!cuenta" class="caja">
+      <h2 class="text-lg">Conecta tu almacén</h2>
+      <p class="mt-2 text-sm">
+        Los jugadores y los partidos se guardan en <b>tu remoteStorage</b>, no en este servidor.
+        Escribe tu dirección y autoriza el acceso una vez; a partir de ahí entra sola.
+      </p>
+      <form class="pila mt-4" @submit.prevent="conectar">
+        <div>
+          <label class="etiqueta" for="dir">Tu dirección</label>
+          <input id="dir" class="campo" v-model.trim="dir" placeholder="usuario@servidor"
+                 autocomplete="username" inputmode="email" spellcheck="false">
+          <p class="ayuda">Por ejemplo, la misma cuenta con la que guardas los recorridos en Quémo.</p>
+        </div>
+        <button class="boton-principal" :disabled="conectando || !dir">
+          {{ conectando ? 'Abriendo el permiso…' : 'Conectar mi remoteStorage' }}
+        </button>
+      </form>
+    </section>
+
+    <section v-else-if="cargando" class="caja">
+      <p class="text-sm text-tenue">Trayendo tus jugadores y partidos…</p>
+    </section>
+
+    <!-- -------------------------------------------------------- jugadores -->
+    <section v-else-if="pestana === 'jugadores'" class="pila-ancha">
+      <div class="caja">
+        <h2 class="text-lg">Añadir jugador</h2>
+        <form class="fila mt-3" @submit.prevent="altaJugador">
+          <div class="crece">
+            <label class="etiqueta" for="nj-nombre">Nombre</label>
+            <input id="nj-nombre" class="campo" v-model.trim="nuevoJugador.nombre"
+                   placeholder="Nombre" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="w-28">
+            <label class="etiqueta" for="nj-nivel">Nivel</label>
+            <input id="nj-nivel" class="campo mono" type="number" min="0" max="7" step="0.1"
+                   v-model.number="nuevoJugador.nivel">
+          </div>
+          <div>
+            <label class="etiqueta invisible" for="nj-boton">Añadir</label>
+            <button id="nj-boton" class="boton-principal" :disabled="!nuevoJugador.nombre">Añadir</button>
+          </div>
+        </form>
+        <p class="ayuda">
+          {{ etapaDe(nuevoJugador.nivel).nombre }} · {{ etapaDe(nuevoJugador.nivel).pista }}
+          El nivel va de 0 a 7 y se puede poner con un decimal.
+        </p>
+      </div>
+
+      <div>
+        <p class="mb-2 text-sm text-tenue">{{ jugadores.length }} jugadores · ordenados por nivel</p>
+
+        <article class="ficha" v-for="f in filasJugadores" :key="f.id">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <h3 class="break-words text-lg leading-tight">
+                <a class="text-left hover:underline" :href="rutaDe('jugador', f.id)" @click.prevent="verJugador(f.id)">{{ f.nombre }}</a>
+              </h3>
+              <p class="mt-1 flex flex-wrap gap-1">
+                <span class="pastilla">{{ f.etapa.nombre }}</span>
+                <span class="pastilla" v-if="f.partidos">{{ f.partidos }} partidos</span>
+                <span class="pastilla pastilla-bien" v-if="f.victorias">{{ f.victorias }} V</span>
+                <span class="pastilla" v-if="f.derrotas">{{ f.derrotas }} D</span>
+              </p>
+            </div>
+            <div class="shrink-0 text-right">
+              <div class="cifra">{{ textoNivel(f.nivel) }}</div>
+              <div class="text-xs" :class="f.deltaUltimo > 0.0001 ? 'text-exito' : (f.deltaUltimo < -0.0001 ? 'text-peligro' : 'text-tenue')">
+                {{ f.deltaUltimo ? textoDelta(f.deltaUltimo) : 'sin cambios' }}
+              </div>
+            </div>
+          </div>
+
+          <div class="barra mt-3"><div class="barra-llena" :style="{ width: Math.round(f.fiabilidad * 100) + '%' }"></div></div>
+          <p class="ayuda">Fiabilidad {{ Math.round(f.fiabilidad * 100) }} % · {{ f.partidos }} partidos contados</p>
+
+          <div class="mt-3 flex flex-wrap gap-3" v-if="editando !== f.id && borrando !== f.id">
+            <a class="boton-suave px-3 py-1 text-xs" :href="rutaDe('jugador', f.id)" @click.prevent="verJugador(f.id)">Ver su ficha</a>
+            <button class="boton-suave px-3 py-1 text-xs" type="button" @click="abrirNivel(f)">Cambiar nivel</button>
+            <button class="boton-peligro px-3 py-1 text-xs" type="button" @click="borrando = f.id">Borrar</button>
+          </div>
+
+          <div class="mt-3 flex flex-wrap items-center gap-3" v-if="borrando === f.id">
+            <span class="text-sm text-peligro">¿Borrar a {{ f.nombre }}?</span>
+            <button class="boton-peligro px-3 py-1 text-xs" type="button" @click="borrarJugador(f)">Sí, borrar</button>
+            <button class="boton-suave px-3 py-1 text-xs" type="button" @click="borrando = ''">No</button>
+          </div>
+
+          <form v-if="editando === f.id" class="pila mt-3" @submit.prevent="guardarNivel(f)">
+            <div class="fila">
+              <div class="w-32">
+                <label class="etiqueta" :for="'nivel-' + f.id">Nivel nuevo</label>
+                <input :id="'nivel-' + f.id" class="campo mono" type="number" min="0" max="7" step="0.1"
+                       v-model.number="formNivel.valor">
+              </div>
+              <div class="fila pt-5">
+                <button class="boton-principal" type="submit">Guardar nivel</button>
+                <button class="boton-suave" type="button" @click="editando = ''">Cancelar</button>
+              </div>
+            </div>
+            <label class="flex items-start gap-2 text-sm">
+              <input type="checkbox" class="mt-1" v-model="formNivel.desdeAhora">
+              <span>
+                Fijarlo desde ahora
+                <span class="text-tenue">(los partidos ya jugados dejan de contar para esta persona; es lo normal al corregir un nivel)</span>
+              </span>
+            </label>
+            <p class="ayuda" v-if="!formNivel.desdeAhora">
+              Al desmarcarlo se recalcula todo su historial partiendo de ese nivel.
+            </p>
+          </form>
+        </article>
+
+        <p v-if="!jugadores.length" class="caja text-sm text-tenue">
+          Todavía no hay nadie. Añade al primer jugador con su nivel, del 0 al 7.
+        </p>
+      </div>
+    </section>
+
+    <!-- ------------------------------------------------------- ficha del jugador -->
+    <section v-else-if="pestana === 'jugador'">
+      <a class="boton-enlace mb-3 text-sm" :href="rutaDe('jugadores')" @click.prevent="irA('jugadores')">◀ Volver a jugadores</a>
+
+      <div class="caja" v-if="ficha">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div class="min-w-0">
+            <h2 class="break-words text-2xl leading-tight">{{ ficha.nombre }}</h2>
+            <p class="mt-1 flex flex-wrap gap-1">
+              <span class="pastilla">{{ ficha.etapa.nombre }}</span>
+              <span class="pastilla">parte de {{ conComa(ficha.nivelInicial) }}</span>
+              <span class="pastilla pastilla-mal" v-if="ficha.corte">nivel corregido a mano</span>
+            </p>
+          </div>
+          <div class="shrink-0 text-right">
+            <div class="cifra text-4xl">{{ textoNivel(ficha.nivel) }}</div>
+            <div class="text-xs text-tenue">de 0 a 7</div>
+          </div>
+        </div>
+
+        <div class="pila mt-4">
+          <p class="text-sm" v-for="(linea, i) in ficha.resumen" :key="i">{{ linea }}</p>
+        </div>
+
+        <div class="mt-4" v-if="ficha.serie.length">
+          <svg viewBox="0 0 300 72" class="h-24 w-full" role="img"
+               :aria-label="'Evolución del nivel de ' + ficha.nombre">
+            <polyline :points="puntosFicha" fill="none" stroke="var(--tono-acento)"
+                      stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
+          </svg>
+          <p class="ayuda">
+            Su nivel, partido a partido: de {{ conComa(ficha.serie[0].nivel) }}
+            a {{ conComa(ficha.serie[ficha.serie.length - 1].nivel) }}.
+            <a class="boton-enlace" href="como-funciona.html">Cómo se calcula</a>
+          </p>
+        </div>
+      </div>
+
+      <p v-else class="caja text-sm text-tenue">Ese jugador ya no está en la lista.</p>
+
+      <div class="grid gap-3 sm:grid-cols-3" v-if="ficha">
+        <div class="tile">
+          <p class="text-xs uppercase tracking-wide text-tenue">Partidos</p>
+          <p class="cifra mt-1">{{ ficha.partidos }}</p>
+          <p class="ayuda">{{ ficha.victorias }} V · {{ ficha.derrotas }} D</p>
+        </div>
+        <div class="tile">
+          <p class="text-xs uppercase tracking-wide text-tenue">Ganados / esperados</p>
+          <p class="cifra mt-1">{{ ficha.victorias }} / {{ conComa(ficha.esperadas, 1) }}</p>
+          <p class="ayuda" v-if="ficha.porcentaje !== null">{{ conComa(ficha.porcentaje, 0) }} % de victorias</p>
+          <p class="ayuda" v-else>todavía sin partidos</p>
+        </div>
+        <div class="tile">
+          <p class="text-xs uppercase tracking-wide text-tenue">Juegos</p>
+          <p class="cifra mt-1">{{ ficha.juegosFavor }} – {{ ficha.juegosContra }}</p>
+          <p class="ayuda">a favor y en contra</p>
+        </div>
+        <div class="tile">
+          <p class="text-xs uppercase tracking-wide text-tenue">Nivel de los rivales</p>
+          <p class="cifra mt-1">{{ conComa(ficha.mediaRival) }}</p>
+          <p class="ayuda">sus parejas, {{ conComa(ficha.mediaPareja) }}</p>
+        </div>
+        <div class="tile">
+          <p class="text-xs uppercase tracking-wide text-tenue">Le mueve cada partido</p>
+          <p class="cifra mt-1">{{ conComa(ficha.kActual) }}</p>
+          <p class="ayuda">fiabilidad {{ Math.round(ficha.fiabilidad * 100) }} %</p>
+        </div>
+        <div class="tile">
+          <p class="text-xs uppercase tracking-wide text-tenue">Racha</p>
+          <p class="cifra mt-1">{{ ficha.racha ? ficha.racha.cuantos : '—' }}</p>
+          <p class="ayuda">{{ ficha.racha ? (ficha.racha.gana ? 'victorias seguidas' : 'derrotas seguidas') : 'sin partidos' }}</p>
+        </div>
+      </div>
+
+      <div class="caja" v-if="ficha && ficha.filas.length">
+        <h3 class="text-lg">Cómo ha llegado hasta aquí</h3>
+        <p class="ayuda">Cada partido, con lo que se esperaba de él y lo que le movió el nivel.</p>
+        <div class="mt-3 divide-y divide-borde">
+          <div class="py-3" v-for="fila in ficha.filas" :key="fila.partidoId">
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <p class="break-words text-sm">
+                <b>{{ fechaCorta(fila.fecha) }}</b>
+                <span class="text-tenue">con</span> {{ nombreDe(fila.companero) }}
+                <span class="text-tenue">contra</span> {{ fila.rivales.map(nombreDe).join(' y ') }}
+              </p>
+              <span class="pastilla" :class="fila.gano ? 'pastilla-bien' : 'pastilla-mal'">
+                {{ fila.juegosA }}–{{ fila.juegosB }}
+              </span>
+            </div>
+            <p class="mt-1 flex flex-wrap items-center gap-2 text-xs text-tenue">
+              <span>{{ fila.gano ? 'Ganado' : 'Perdido' }}</span>
+              <span v-if="fila.esperado !== null">· tocaba ganar el {{ conComa(fila.esperado * 100, 0) }} %</span>
+              <span>· nivel {{ conComa(fila.nivelAntes) }} → {{ conComa(fila.nivelDespues) }}</span>
+              <span class="font-mono" :class="fila.delta > 0 ? 'text-exito' : 'text-peligro'">{{ textoDelta(fila.delta) }}</span>
+              <button class="boton-enlace ml-auto" type="button" @click="editarPartidoDesdeFicha(fila.partidoId)">Abrir</button>
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid gap-3 sm:grid-cols-2" v-if="ficha && ficha.parejas.length">
+        <div class="tile">
+          <h3 class="text-base">Sus parejas</h3>
+          <div class="mt-2 divide-y divide-borde">
+            <div class="flex items-baseline justify-between gap-2 py-2" v-for="x in ficha.parejas" :key="x.id">
+              <span class="break-words text-sm">{{ x.nombre }}</span>
+              <span class="pastilla">{{ x.partidos }} · {{ x.victorias }} V</span>
+            </div>
+          </div>
+        </div>
+        <div class="tile">
+          <h3 class="text-base">Sus rivales</h3>
+          <div class="mt-2 divide-y divide-borde">
+            <div class="flex items-baseline justify-between gap-2 py-2" v-for="x in ficha.rivales" :key="x.id">
+              <span class="break-words text-sm">{{ x.nombre }}</span>
+              <span class="pastilla">{{ x.partidos }} · {{ x.victorias }} V</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ----------------------------------------------------------- cuadrar -->
+    <section v-else-if="pestana === 'cuadrar'" class="pila-ancha">
+      <div class="caja">
+        <h2 class="text-lg">Quién juega hoy</h2>
+        <p class="ayuda">Toca los nombres. Se cuadran pistas de cuatro; quien sobre, descansa.</p>
+
+        <div class="mt-3 flex flex-wrap gap-2">
+          <button v-for="j in jugadoresOrdenados" :key="j.id" type="button"
+                  class="elegible" :class="{ elegido: elegidos.includes(j.id) }"
+                  @click="alternarElegido(j.id)">
+            {{ j.nombre }} <span class="ml-1 font-mono text-tenue">{{ textoNivel(j.nivel) }}</span>
+          </button>
+        </div>
+
+        <p v-if="!jugadores.length" class="ayuda">
+          No hay jugadores todavía. Añádelos en la pestaña Jugadores.
+        </p>
+
+        <div class="fila mt-4">
+          <span class="pastilla">{{ elegidos.length }} elegidos</span>
+          <span class="pastilla">{{ pistas }} pistas</span>
+          <span class="pastilla" v-if="elegidos.length % 4">{{ elegidos.length % 4 }} descansarán</span>
+        </div>
+
+        <div class="fila mt-4">
+          <button class="boton-principal" type="button" :disabled="elegidos.length < 4" @click="cuadrar(false)">
+            Cuadrar los partidos
+          </button>
+          <button class="boton-suave" type="button" :disabled="elegidos.length < 4" @click="cuadrar(true)">
+            Otra propuesta
+          </button>
+          <button class="boton-enlace text-sm" type="button" v-if="elegidos.length" @click="elegidos = []">
+            Quitar todos
+          </button>
+        </div>
+      </div>
+
+      <div class="caja" v-if="borradores.length">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 class="text-lg">La propuesta</h2>
+          <span class="pastilla" :class="pastillaCalidad">{{ textoCalidad }}</span>
+        </div>
+        <p class="ayuda">
+          Puedes cambiar a quien quieras en cualquier partido, o descartar la propuesta y meter los
+          partidos a tu manera en la pestaña Partidos. La diferencia se recalcula mientras eliges.
+        </p>
+        <p class="ayuda text-peligro" v-for="a in avisosPropuesta" :key="a">{{ a }}</p>
+        <p class="ayuda" v-if="descartados">Descansan: {{ descartados }}.</p>
+
+        <div class="fila mt-3">
+          <div>
+            <label class="etiqueta" for="cu-fecha">Día de los partidos</label>
+            <input id="cu-fecha" class="campo" type="date" v-model="fecha" @change="aplicarFechaHora">
+          </div>
+          <div>
+            <label class="etiqueta" for="cu-hora">Hora</label>
+            <input id="cu-hora" class="campo" type="time" v-model="hora" @change="aplicarFechaHora">
+          </div>
+        </div>
+      </div>
+
+      <div v-for="ronda in rondas" :key="ronda.clave">
+        <div class="ronda">
+          <h3 class="text-base">{{ ronda.titulo }}</h3>
+          <span class="text-xs text-tenue">{{ ronda.detalle }}</span>
+        </div>
+
+        <article class="ficha" v-for="b in ronda.partidos" :key="b.clave">
+          <header class="flex flex-wrap items-baseline justify-between gap-2">
+            <h4 class="text-xs font-semibold uppercase tracking-wide text-tenue">Pista {{ b.pista }}</h4>
+            <span class="pastilla" :class="claseEquilibrio(b)">diferencia {{ textoDiferencia(b) }}</span>
+          </header>
+
+          <div class="mt-2 grid gap-3 sm:grid-cols-2">
+            <div>
+              <p class="mb-1 text-xs uppercase tracking-wide text-tenue">Pareja A</p>
+              <div class="jugador" v-for="k in [0, 1]" :key="'a' + k">
+                <select class="campo" v-model="b.parejaA[k]">
+                  <option value="">—</option>
+                  <option v-for="o in opcionesJugador" :key="o.id" :value="o.id">{{ o.nombre }} · {{ o.nivel }}</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <p class="mb-1 text-xs uppercase tracking-wide text-tenue">Pareja B</p>
+              <div class="jugador" v-for="k in [0, 1]" :key="'b' + k">
+                <select class="campo" v-model="b.parejaB[k]">
+                  <option value="">—</option>
+                  <option v-for="o in opcionesJugador" :key="o.id" :value="o.id">{{ o.nombre }} · {{ o.nivel }}</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <p v-if="repetidoEn(b)" class="mt-2 text-xs text-peligro">Hay un jugador repetido en este partido.</p>
+
+          <div class="fila mt-3">
+            <div class="w-24">
+              <label class="etiqueta">Juegos A</label>
+              <input class="campo mono" type="number" min="0" max="30" v-model.number="b.juegosA" inputmode="numeric">
+            </div>
+            <div class="w-24">
+              <label class="etiqueta">Juegos B</label>
+              <input class="campo mono" type="number" min="0" max="30" v-model.number="b.juegosB" inputmode="numeric">
+            </div>
+            <span class="pastilla">{{ resultadoDe(b) }}</span>
+            <button class="boton-peligro ml-auto px-3 py-1 text-xs" type="button" @click="quitarBorrador(b.clave)">
+              Quitar
+            </button>
+          </div>
+        </article>
+      </div>
+
+      <div class="caja" v-if="borradores.length">
+        <div class="fila">
+          <button class="boton-principal" type="button" :disabled="guardando" @click="guardarBorradores">
+            {{ guardando ? 'Guardando…' : 'Guardar los partidos en mi almacén' }}
+          </button>
+          <button class="boton-suave" type="button" @click="descartarBorradores">Descartar</button>
+        </div>
+        <p class="ayuda">
+          Se guardan tal como están. Los que queden sin marcador también se guardan, pero no mueven niveles.
+        </p>
+      </div>
+    </section>
+
+    <!-- ----------------------------------------------------------- partidos -->
+    <section v-else-if="pestana === 'partidos'" class="pila-ancha">
+      <div class="caja">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 class="text-lg">Partidos</h2>
+          <span class="pastilla">{{ partidos.length }} guardados</span>
+        </div>
+        <div class="fila mt-3">
+          <button class="boton-principal" type="button" @click="nuevoPartidoManual">Añadir un partido a mano</button>
+          <input class="campo crece" v-model.trim="filtro" placeholder="Buscar por nombre" autocomplete="off">
+        </div>
+        <p class="ayuda">
+          Cualquier partido se puede editar entero —los cuatro jugadores, el marcador o la fecha— y
+          los niveles se recalculan solos. Los partidos que no jugaste tú también caben aquí.
+        </p>
+      </div>
+
+      <div class="caja" v-if="editor">
+        <h3 class="text-base">{{ editor.id ? 'Editar partido' : 'Partido nuevo' }}</h3>
+        <div class="fila mt-3">
+          <div>
+            <label class="etiqueta" for="ed-fecha">Fecha</label>
+            <input id="ed-fecha" class="campo" type="date" v-model="editor.fecha">
+          </div>
+          <div>
+            <label class="etiqueta" for="ed-hora">Hora</label>
+            <input id="ed-hora" class="campo" type="time" v-model="editor.hora">
+          </div>
+        </div>
+
+        <div class="mt-3 grid gap-3 sm:grid-cols-2">
+          <div>
+            <p class="mb-1 text-xs uppercase tracking-wide text-tenue">Pareja A</p>
+            <div class="jugador" v-for="k in [0, 1]" :key="'ea' + k">
+              <select class="campo" v-model="editor.parejaA[k]">
+                <option value="">—</option>
+                <option v-for="o in opcionesJugador" :key="o.id" :value="o.id">{{ o.nombre }} · {{ o.nivel }}</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <p class="mb-1 text-xs uppercase tracking-wide text-tenue">Pareja B</p>
+            <div class="jugador" v-for="k in [0, 1]" :key="'eb' + k">
+              <select class="campo" v-model="editor.parejaB[k]">
+                <option value="">—</option>
+                <option v-for="o in opcionesJugador" :key="o.id" :value="o.id">{{ o.nombre }} · {{ o.nivel }}</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <p v-if="repetidoEn(editor)" class="mt-2 text-xs text-peligro">Hay un jugador repetido en este partido.</p>
+
+        <div class="fila mt-3">
+          <div class="w-24">
+            <label class="etiqueta">Juegos A</label>
+            <input class="campo mono" type="number" min="0" max="30" v-model.number="editor.juegosA" inputmode="numeric">
+          </div>
+          <div class="w-24">
+            <label class="etiqueta">Juegos B</label>
+            <input class="campo mono" type="number" min="0" max="30" v-model.number="editor.juegosB" inputmode="numeric">
+          </div>
+          <span class="pastilla">{{ resultadoDe(editor) }}</span>
+        </div>
+
+        <div class="fila mt-4">
+          <button class="boton-principal" type="button" :disabled="guardando" @click="guardarEditor">
+            {{ guardando ? 'Guardando…' : 'Guardar el partido' }}
+          </button>
+          <button class="boton-suave" type="button" @click="editor = null">Cancelar</button>
+          <button class="boton-peligro" type="button" v-if="editor.id" @click="borrarEditor">Borrar el partido</button>
+        </div>
+      </div>
+
+      <div v-for="grupo in partidosPorFecha" :key="grupo.fecha">
+        <h3 class="mb-2 mt-5 text-sm uppercase tracking-wide text-tenue">{{ fechaLarga(grupo.fecha) }}</h3>
+        <article class="ficha" v-for="p in grupo.partidos" :key="p.id">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <p class="break-words text-sm">
+                <b>{{ nombresEquipo(p.parejaA) }}</b>
+                <span class="text-tenue"> contra </span>
+                <b>{{ nombresEquipo(p.parejaB) }}</b>
+              </p>
+              <p class="mt-1 flex flex-wrap gap-1">
+                <span class="pastilla" v-if="p.resultado">{{ p.resultado.juegosA }} – {{ p.resultado.juegosB }}</span>
+                <span class="pastilla pastilla-mal" v-else>sin marcador</span>
+                <span class="pastilla" v-if="p.ronda">{{ p.ronda === 'larga' ? 'la hora' : 'media hora' }}</span>
+                <span class="pastilla" v-if="p.pista">pista {{ p.pista }}</span>
+                <span class="pastilla" v-if="p.hora">{{ p.hora }}</span>
+              </p>
+            </div>
+            <button class="boton-suave shrink-0 px-3 py-1 text-xs" type="button" @click="editarPartido(p)">Editar</button>
+          </div>
+          <p class="mt-2 text-xs text-tenue" v-if="resumenCambios(p)">{{ resumenCambios(p) }}</p>
+        </article>
+      </div>
+
+      <p v-if="!partidos.length" class="caja text-sm text-tenue">
+        Todavía no hay partidos guardados. Cuadra una tarde en la pestaña Cuadrar o mete uno a mano.
+      </p>
+    </section>
+
+    <!-- ------------------------------------------------------------ ajustes -->
+    <section v-else-if="pestana === 'ajustes'" class="pila-ancha">
+      <div class="caja" v-if="cuenta">
+        <h2 class="text-lg">Tu almacén</h2>
+        <p class="dato mt-3">{{ cuenta.dir }}</p>
+        <p class="ayuda">
+          Los jugadores y los partidos están en la carpeta <span class="mono">cuadra/</span> de ese almacén.
+          Si es una cuenta de grupo (un almacén compartido), en el panel del almacén no sale en «Mi panel»
+          sino en <b>Compartidos</b>.
+        </p>
+        <div class="fila mt-3">
+          <button class="boton-suave" type="button" :disabled="cargando" @click="sincronizar">
+            {{ cargando ? 'Sincronizando…' : 'Sincronizar ahora' }}
+          </button>
+          <button class="boton-peligro" type="button" @click="desconectar">Desconectar</button>
+        </div>
+        <p class="ayuda">
+          Se guarda en la carpeta <span class="mono">cuadra/</span> de tu remoteStorage: un documento
+          por jugador y otro por partido. Este servidor solo entrega la página.
+        </p>
+      </div>
+
+      <div class="caja">
+        <h2 class="text-lg">Cómo se mueven los niveles</h2>
+        <p class="mt-2 text-sm">
+          Cada partido mira la media de las dos parejas y mueve a cada jugador según lo que tocaba
+          ganar y el marcador. Ganar a gente mejor sube más; perder con gente peor baja más. Quien
+          lleva pocos partidos se mueve mucho y a partir de unos quince se asienta.
+        </p>
+        <p class="mt-2 text-sm">
+          <a class="boton-enlace font-semibold" href="como-funciona.html">Ver el cálculo completo, con un partido de ejemplo</a>
+        </p>
+
+        <form class="pila mt-4" @submit.prevent="guardarAjustes">
+          <div>
+            <label class="etiqueta" for="aj-grupo">Título de la app</label>
+            <input id="aj-grupo" class="campo" v-model.trim="ajustes.grupo" placeholder="Cuadra">
+            <p class="ayuda">Es solo el nombre que se lee arriba, en la cabecera. No cambia ningún número.</p>
+          </div>
+
+          <details class="rounded-lg border border-borde px-3 py-2">
+            <summary class="cursor-pointer text-sm font-semibold">Ajustes finos, solo si los niveles no te cuadran</summary>
+            <div class="pila mt-3">
+              <div>
+                <label class="etiqueta" for="aj-d">Cuánta diferencia de nivel decanta un partido (D)</label>
+                <input id="aj-d" class="campo mono w-24" type="number" min="0.8" max="3" step="0.1" v-model.number="ajustes.D">
+                <p class="ayuda">
+                  Con 1,5 (lo normal), medio punto por pareja da dos tercios de victorias al mejor.
+                  Si lo subes, hace falta más diferencia para que un partido esté decantado y los
+                  niveles se mueven menos; si lo bajas, se mueven más.
+                </p>
+              </div>
+              <div>
+                <label class="flex items-start gap-2 text-sm">
+                  <input type="checkbox" class="mt-1" v-model="ajustes.margen">
+                  <span>
+                    El marcador cuenta
+                    <span class="text-tenue">(un 6-0 mueve el nivel un 36 % más que un partido igualado;
+                      un 6-4, un 12 % menos. Si lo desmarcas, todos los resultados pesan igual)</span>
+                  </span>
+                </label>
+              </div>
+            </div>
+          </details>
+
+          <div class="fila">
+            <button class="boton-principal" type="submit">Guardar ajustes</button>
+            <button class="boton-suave" type="button" @click="restablecerAjustes">
+              Restablecer (D 1,5 y marcador sí)
+            </button>
+          </div>
+          <p class="ayuda">
+            «Restablecer» solo deja esos dos valores como al principio; no toca jugadores ni partidos.
+            Luego pulsa Guardar si quieres dejarlo así.
+          </p>
+        </form>
+      </div>
+
+      <div class="caja">
+        <h2 class="text-lg">Datos</h2>
+        <p class="mt-2 text-sm">
+          {{ jugadores.length }} jugadores y {{ partidos.length }} partidos. Todo está en tu almacén;
+          si abres Cuadra en otro móvil con la misma cuenta, aparece igual.
+        </p>
+        <button class="boton-suave mt-3" type="button" @click="sincronizar" :disabled="cargando">Volver a leer mi almacén</button>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script src="vue.global.prod.js"></script>
+<script type="module" src="js/app.js?v=1.2.0"></script>
+</body>
+</html>

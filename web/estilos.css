@@ -1,0 +1,185 @@
+@import "tailwindcss";
+
+/* De dónde salen las clases: la plantilla del HTML y los módulos de la app. */
+@source "./index.html";
+@source "./como-funciona.html";
+@source "./js";
+
+/* Base de UI de los proyectos: Tailwind con la paleta de RemoteMongo (MongoKu),
+   tema claro por defecto y oscuro si se elige. */
+@theme {
+  --color-fondo: var(--tono-fondo);
+  --color-superficie: var(--tono-superficie);
+  --color-superficie-2: var(--tono-superficie-2);
+  --color-borde: var(--tono-borde);
+  --color-texto: var(--tono-texto);
+  --color-tenue: var(--tono-tenue);
+  --color-acento: var(--tono-acento);
+  --color-datos: var(--tono-datos);
+  --color-peligro: var(--tono-peligro);
+  --color-exito: var(--tono-exito);
+
+  --font-sans: "Cuprum", ui-sans-serif, system-ui, sans-serif;
+  --font-titulo: "Cuprum", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Rajdhani", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --radius-caja: 1rem;
+}
+
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+  --tono-fondo: #f5f5f7;
+  --tono-superficie: #ffffff;
+  --tono-superficie-2: #f0f0f2;
+  --tono-borde: #dcdce0;
+  --tono-texto: #1d1d1f;
+  --tono-tenue: #6e6e73;
+  --tono-acento: #007aff;
+  --tono-datos: #0059c9;
+  --tono-peligro: #ff3b30;
+  --tono-exito: #059669;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --tono-fondo: #1c1c1e;
+  --tono-superficie: #2c2c2e;
+  --tono-superficie-2: #3a3a3c;
+  --tono-borde: #48484a;
+  --tono-texto: #f5f5f7;
+  --tono-tenue: #98989d;
+  --tono-acento: #0a84ff;
+  --tono-datos: #7cc4ff;
+  --tono-peligro: #ff453a;
+  --tono-exito: #30d158;
+}
+
+/* Tipografías, servidas desde el propio servidor (nada de CDN). */
+@font-face {
+  font-family: "Cuprum";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fuentes/cuprum-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Cuprum";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("fuentes/cuprum-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Cuprum";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fuentes/cuprum-latin-700-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Rajdhani";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fuentes/rajdhani-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Rajdhani";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("fuentes/rajdhani-latin-500-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Rajdhani";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("fuentes/rajdhani-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Rajdhani";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fuentes/rajdhani-latin-700-normal.woff2") format("woff2");
+}
+
+@layer base {
+  html { @apply antialiased; }
+  body { @apply bg-fondo text-texto; font-family: var(--font-sans); }
+  h1, h2, h3 { @apply font-titulo; }
+  code, .mono, kbd { @apply font-mono; }
+  ::selection { background: color-mix(in srgb, var(--tono-acento) 25%, transparent); }
+  [v-cloak] { display: none; }
+}
+
+@layer components {
+  .caja { @apply rounded-caja border border-borde bg-superficie p-5 shadow-sm sm:p-6; }
+  .caja + .caja { @apply mt-4; }
+  .etiqueta { @apply mb-1 block text-sm font-medium text-texto; }
+  .campo {
+    @apply w-full rounded-lg border border-borde bg-fondo px-3 py-2 text-sm text-texto
+           outline-none transition focus:border-acento focus:ring-2 focus:ring-acento/30;
+  }
+  .campo::placeholder { @apply text-tenue; }
+  .ayuda { @apply mt-1 text-xs text-tenue; }
+  .boton {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium
+           transition disabled:opacity-50;
+  }
+  .boton-principal { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-50 bg-acento text-white hover:brightness-110; }
+  .boton-suave { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-50 border border-borde bg-superficie-2 text-texto hover:border-acento; }
+  .boton-peligro { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-50 border border-peligro/40 text-peligro hover:bg-peligro/10; }
+  .boton-enlace { @apply inline underline-offset-2 hover:underline; }
+  .pastilla {
+    @apply inline-flex items-center gap-1 rounded-full border border-borde bg-superficie-2
+           px-2.5 py-0.5 text-xs text-tenue;
+  }
+  .pastilla-bien { @apply border-exito/40 bg-exito/10 text-exito; }
+  .pastilla-mal { @apply border-peligro/40 bg-peligro/10 text-peligro; }
+  .dato {
+    @apply overflow-x-auto rounded-lg border border-borde bg-superficie-2 px-3 py-2
+           font-mono text-sm break-all;
+  }
+  .barra { @apply h-2 w-full overflow-hidden rounded-full border border-borde bg-superficie-2; }
+  .barra-llena { @apply h-full rounded-full bg-acento transition-[width]; }
+  .paso {
+    @apply inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-acento
+           text-sm font-semibold text-white;
+  }
+
+  /* --- piezas de Cuadra --- */
+  /* Ficha de una persona o de un partido sugerido. */
+  .ficha { @apply rounded-caja border border-borde bg-superficie p-4 sm:p-5; }
+  .ficha + .ficha { @apply mt-3; }
+  /* Cifra grande de nivel: va en mono y no se encoge. */
+  .cifra { @apply font-mono text-3xl leading-none text-texto tabular-nums; }
+  .cifra-pequena { @apply font-mono text-base leading-none tabular-nums; }
+  /* Nombre de un jugador dentro de una pareja. */
+  .jugador { @apply flex items-baseline justify-between gap-2 border-b border-borde/60 py-1.5; }
+  .jugador:last-child { border-bottom: 0; }
+  /* Botón de seleccionar quién juega: grande para el dedo. */
+  .elegible {
+    @apply rounded-full border border-borde bg-superficie-2 px-3 py-2 text-sm text-texto
+           transition hover:border-acento;
+  }
+  .elegible.elegido { @apply border-acento bg-acento/15 font-semibold text-texto; }
+  /* Recuadro pequeño de cifra, para rejillas (sin margen entre hermanos). */
+  .tile { @apply rounded-caja border border-borde bg-superficie p-4; }
+  /* Cabecera de ronda (partido corto / largo). */
+  .ronda { @apply mb-2 mt-6 flex flex-wrap items-baseline gap-2 border-b border-borde pb-2; }
+}
+
+/* ---------------------------------------------------------------- aire */
+/* Separación propia: si el CSS compilado se queda atrás, esto sigue valiendo. */
+.caja + .caja,
+section.caja + section.caja,
+article.caja + article.caja,
+details.caja + details.caja { margin-top: 1.15rem; }
+
+.pila > * + * { margin-top: 0.6rem; }
+.pila-ancha > * + * { margin-top: 1rem; }
+.fila { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+.fila > .crece { flex: 1 1 10rem; }
