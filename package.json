@@ -1,6 +1,6 @@
 {
   "name": "cuadra",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "private": true,
   "description": "Cuadra: niveles y emparejamientos de pádel para un grupo, con los datos en tu remoteStorage",
   "type": "module",

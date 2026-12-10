@@ -5,7 +5,7 @@
 @source "./como-funciona.html";
 @source "./js";
 
-/* Base de UI de los proyectos: Tailwind con la paleta de RemoteMongo (MongoKu),
+/* Base de UI: Tailwind con la paleta de siempre (estilo Apple),
    tema claro por defecto y oscuro si se elige. */
 @theme {
   --color-fondo: var(--tono-fondo);
